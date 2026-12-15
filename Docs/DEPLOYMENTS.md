@@ -8,7 +8,7 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 | Factory | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | Wallet | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | Registry | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Sponsor | Atlantic | TBD | TBD | NOT RUN |
+| Sponsor | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy & activation pending independent deployer + water-level PHRS funding) |
 | MockUSDC | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | DemoSwap | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 
@@ -48,5 +48,9 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 
 ## Part 03 contract & SDK status
 - **Contracts (`LOCAL PASS` / live Atlantic deploy `BLOCKED`):** `LighthouseGasKeyRegistry.sol`, extended `LighthouseWallet.sol` (`authorizeGasKey`, `updateGasKey`, `revokeGasKey`, `executeWithGasKey`), extended `LighthouseWalletFactory.sol`, `MockUSDC.sol`, `DemoSwap.sol`, and `contracts/script/DeployPart03.s.sol` verified locally via `forge test --hardfork osaka -vv` (`42/42` passed, including `2` new GasKey fuzz suites x `256` runs and all Part 01/02 regressions). Live Atlantic deployment remains `BLOCKED` (no `.env` / independently funded non-assigned `DEPLOYER_PRIVATE_KEY`).
+
+## Part 04 sponsor policy & local boundary status
+- **Contract (`LOCAL PASS` / live Atlantic deploy & activation `BLOCKED`):** `LighthouseSponsor.sol` (implementing `ISponsor` `0x1e0cf379` + `IERC165`) and `contracts/script/DeployPart04.s.sol` verified locally via `forge test --hardfork osaka -vv` (`50/50` passed, incl. `8/8` `LighthouseSponsorTest` covering 5A/5B/5C & `2` fuzz suites x `256` runs). Live Atlantic deployment and `SponsorRegistry` locking remain `BLOCKED` (no `.env`, no independent deployer/admin PHRS meeting water level `W`; assigned A/B/C accounts untouched).
+- **Early local boundary report (`SIMULATED`):** [evidence/part04-local-boundary-report.json](file:///d:/Light%20House/evidence/part04-local-boundary-report.json) documents local Foundry 5A/5B/B-control/5C proofs (`txHash: null`) and protocol limitations.
 
 Part 06 evidence: record 5A/5B and B control receipt references, settlement sources, quota ledger and reconciliation report; 5C optional. No assigned quota usage before approved final run.

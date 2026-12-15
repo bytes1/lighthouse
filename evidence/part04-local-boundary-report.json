@@ -1,0 +1,61 @@
+{
+  "part": "04",
+  "status": "LOCAL PASS (SIMULATED — ATLANTIC LIVE ACTIVATION BLOCKED)",
+  "network": "Pharos Atlantic Testnet (local Foundry --hardfork osaka simulation)",
+  "chainId": 688689,
+  "pinnedProposalCommit": "64682a4369f17d061ebabb3bc8e3eddc4a39bb46",
+  "customSponsorActivated": false,
+  "assignedQuotasConsumed": 0,
+  "concurrencyPoolConsumed": 0,
+  "cases": [
+    {
+      "id": "5A-local-proof",
+      "required": true,
+      "evidenceType": "LOCAL_FOUNDRY_SIMULATION",
+      "status": "LOCAL PASS",
+      "testNames": [
+        "test5A_AccountCPayerDataSpoofingCannotConsumeAccountAOrB",
+        "test5A_RejectsCrossWalletWrongEntrypointNonZeroValueAndMalformedCalls"
+      ],
+      "txHash": null,
+      "summary": "Account C supplying Account A address and grantId inside ctx.payerData (and attempting ctx.sender spoofing) is rejected by LighthouseSponsor.willPay with zero debit to Account A or B. Cross-wallet targets, nonzero call value, unsupported wallet selectors, embedded grantId mismatches, call count != 1, nested callers (msg.sender != tx.origin), and oversized gas/fee fields are rejected."
+    },
+    {
+      "id": "5B-local-reconciliation",
+      "required": true,
+      "evidenceType": "LOCAL_FOUNDRY_SIMULATION",
+      "status": "LOCAL PASS",
+      "testName": "test5B_InterleavedSponsoredRevertedDirectWillPayRejectedAndBControl",
+      "txHash": null,
+      "summary": "Local simulation interleaving: (1) Account A sponsored success, (2) Account A sponsored app revert (quota & gas reservation persist), (3) Account A direct self-paid willPay call (sender pays own gas, mock vault debit == 0, A quota conservatively incremented), (4) rejected calls (over-quota, nonce replay, unauthorized C with sender-paid fallback), and (5) independent Account B control tx. Exact wei deltas reconciled across sender balances, MockSponsorRegistry vault, LighthouseSponsor reservations, and LighthouseGasKeyRegistry quotas."
+    },
+    {
+      "id": "B-control-local-proof",
+      "required": true,
+      "evidenceType": "LOCAL_FOUNDRY_SIMULATION",
+      "status": "LOCAL PASS",
+      "testName": "test5B_InterleavedSponsoredRevertedDirectWillPayRejectedAndBControl",
+      "txHash": null,
+      "summary": "Account B executes cleanly after Account A exhausts its 3/3 quota and rejected/direct calls complete; Account B native balance remains unchanged and MockSponsorRegistry debits only actual B fee."
+    },
+    {
+      "id": "5C-concurrent-one-slot-local-proof",
+      "required": false,
+      "evidenceType": "LOCAL_FOUNDRY_SIMULATION",
+      "status": "LOCAL PASS",
+      "testName": "test5C_ConcurrentCompetingRequestsForOnePoolSlot",
+      "txHash": null,
+      "summary": "Atomic 1-slot ConcurrencyPool grants at most one competing request in both A-then-B and B-then-A orderings."
+    }
+  ],
+  "protocolLimitations": [
+    "No post-execution settlement or refund callback exists in Pharos EIP-0x53 (commit 64682a4369f17d061ebabb3bc8e3eddc4a39bb46); LighthouseSponsor conservatively reserves worst-case gasLimit * maxFeePerGas per accepted willPay call.",
+    "No EVM opcode or dedicated system caller distinguishes native 0x53 willPay invocation from a direct self-paid EOA transaction where msg.sender == tx.origin == ctx.sender. Direct self-paid calls by an authorized agent still increment that agent's own conservative quota, while never touching another agent's quota or SponsorRegistry vault balance.",
+    "Live Atlantic v18/v19 SponsorRegistry does not enforce ERC-165 checks on lock()/lockFor() (observed in Part 01), whereas LighthouseSponsor implements IERC165 + ISponsor for forward compatibility with the pinned EIP.",
+    "Live Atlantic custom sponsor deployment and SponsorRegistry funding remain BLOCKED pending independent deployer/admin PHRS meeting water level W and organizer confirmation."
+  ],
+  "reconciliationRequirementsForPart05And06": [
+    "Vault balance alone is insufficient attribution evidence.",
+    "Part 05 SDK and Part 06 boundary runner must reconcile: (a) native 0x53 transaction body `payer` field, (b) confirmed receipt `status`, `gasUsed`, `effectiveGasPrice`, `blockNumber`, and `transactionIndex`, (c) pre/post sender and SponsorRegistry locked balances, (d) LighthouseSponsor `SponsorshipAuthorized` / `SponsorshipRejected` logs vs reserved vs actual fees, and (e) protocol settlement records where available."
+  ]
+}

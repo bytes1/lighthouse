@@ -1,7 +1,7 @@
 # Cross-agent handoff
 
 ## Current state
-Part 03 unified agent GasKeys (`LighthouseGasKeyRegistry.sol`, extended `LighthouseWallet.sol` & `LighthouseWalletFactory.sol`, `MockUSDC.sol`, `DemoSwap.sol`, and `@lighthouse/sdk` `gasKey.ts`) are implemented and verified locally (`LOCAL PASS`: Foundry `42/42`, SDK `11/11`). Live Atlantic deployment, live `0x53` broadcast, and live custom sponsor activation remain `BLOCKED` due to unavailable independent development funding and organizer credentials. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
+Part 04 native sponsorship policy (`LighthouseSponsor.sol`, `DeployPart04.s.sol`, local 5A/5B/5C/fuzz proofs in `LighthouseSponsor.t.sol`, and `evidence/part04-local-boundary-report.json`) is implemented and verified locally (`LOCAL PASS`: Foundry `50/50`, SDK `11/11`). Live Atlantic deployment, live custom sponsor activation (water level `W`), and live `0x53` broadcast remain `BLOCKED` pending independent testnet funding and organizer starter/credentials. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
 
 ## Binding decisions
 - P-256 master passkey; one secp256k1 agent GasKey with independently enforced asset and sponsorship permissions.
@@ -103,6 +103,31 @@ Part 03 unified agent GasKeys (`LighthouseGasKeyRegistry.sol`, extended `Lightho
   - SDK: `packages/sdk/src/{gasKey.ts,passkeyWallet.ts,index.ts}`, `packages/sdk/test/gasKey.test.ts`
 - **Next phase / files to read:**
   - Part 04 (`docs/prompts/04-native-sponsor.md`), `contracts/src/interfaces/ISponsor.sol`, `contracts/src/interfaces/ISponsorRegistry.sol`, `contracts/src/interfaces/IGasKeyRegistry.sol`, `docs/SECURITY.md`.
+
+### Part 04 — Decision Record (2026-12-15)
+- **Verified decisions and design choices:**
+  - `LighthouseSponsor.sol` implements pinned `ISponsor.willPay(PaymentContext)` (`0x1e0cf379`) and `IERC165` (`0x01ffc9a7` + `0x1e0cf379`, `0xffffffff -> false`) for forward compatibility with `PharosNetwork/pharos-proposal` commit `64682a4369f17d061ebabb3bc8e3eddc4a39bb46`, while documenting that live Atlantic v18/v19 `SponsorRegistry` does not enforce ERC-165 probes.
+  - Enforces strict caller & call-structure isolation: `msg.sender == ctx.sender`, `tx.origin == ctx.sender` (blocks nested contract callers), `ctx.chainId == block.chainid`, `ctx.calls.length == 1`, `ctx.calls[0].value == 0`, `walletFactory.isDeployed(ctx.calls[0].to)`, exact `292`-byte `LighthouseWallet.executeWithGasKey(AgentOperation)` calldata, embedded `grantId` == `gasKeyRegistry.activeGrantId(wallet, msg.sender)`, valid `kind <= 1` and `deadline`, non-replayed `consumedGrantNonces[grantId][ctx.nonce]`, `approvedAuthVersion == grant.authVersion`, `txUsed < txQuota`, `gasReservedWei + maxFeeWei <= gasBudgetWei`, zero pending `SponsorRegistry` withdrawal, and sufficient `lockedBalanceOf`. Never reads identity from `ctx.payerData`.
+  - Independent sponsor consent & budget protection: `approveGasKeySponsorship(...)` (admin-only) requires `lockedBalanceOf >= nextCommittedBudget`, preventing over-allocation beyond vault funds; `requestUncommittedWithdraw` protects committed A/B budgets from premature withdrawal; owner `updateGasKey` changes or `revokeGasKey` block sponsorship until re-approved.
+  - Atomic concurrency micro-pool (`configurePool` + `poolId` in `SponsorGrantPolicy`): locally proves Challenge 5C where at most 1 competing request succeeds against a 1-slot pool.
+- **Honest protocol & accounting limitations (5B & Atlantic fallback):**
+  1. *No post-execution callback / refund:* Pinned EIP-0x53 has no `postOp`; `LighthouseSponsor` conservatively debits worst-case `gasLimit * maxFeePerGas` on `willPay == true`, and accepted `willPay` writes persist even if the wallet body reverts.
+  2. *Direct self-paid `willPay` observability:* Neither EVM nor Pharos EIP-0x53 provides an opcode or system-caller distinguishing a native `0x53` `willPay` call from a direct self-paid EOA transaction (`msg.sender == tx.origin == ctx.sender`). Direct calls by an authorized agent conservatively increment that agent's own quota without touching `SponsorRegistry` vault or another agent's quota.
+  3. *Reconciliation requirements for Parts 05 & 06:* Vault balance alone is insufficient. SDK and Part 06 boundary runner must reconcile `0x53` tx body `payer`, receipt `status`/`gasUsed`/`effectiveGasPrice`/`blockNumber`/`transactionIndex`, pre/post sender & vault balances, `SponsorshipAuthorized`/`SponsorshipRejected` logs, and protocol settlement records.
+  4. *Conditional fallback retained:* Custom sponsor live activation on Atlantic remains `BLOCKED` pending independent PHRS meeting water level `W`; keep official `FaucetSponsor`/`TargetedSponsor` path separate in SDK/Part 06.
+- **Commands that worked (without secrets):**
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` (`BypassSandbox: true`) -> exit 0, `50/50` passed (`4/4` `PharosProtocolProbeTest`, `14/14` `WebAuthnVerifierTest`, `14/14` `LighthouseWalletTest`, `10/10` `GasKeyTest`, `8/8` `LighthouseSponsorTest` incl. 5A/5B/5C & `2` fuzz suites x `256` runs).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm test }` (`BypassSandbox: true`) -> exit 0, `11/11` SDK Vitest tests passed.
+- **Commands that failed / precise error (resolved):**
+  - Initial `LighthouseSponsorTest` compile failed on 2-arg `vm.prank(sender, origin)` missing from `contracts/test/utils/Vm.sol` and stack-too-deep in `test5B_...`; fixed by adding `prank(address,address)` to `Vm.sol` and scoping `test5B_...` steps in `{ ... }` blocks.
+  - Initial `testIndependentSponsorConsentOverAllocationAndWithdrawalIsolation` failed on test setup budget mismatch, missing `receive()` on test contract for `claimWithdraw`, and stale `ctx` deadline after `vm.warp`; fixed in `LighthouseSponsor.t.sol` and verified 50/50 pass.
+- **Remaining blockers and exact prerequisites:**
+  - Live Atlantic deployment (`DeployPart04.s.sol`) and custom sponsor `SponsorRegistry` funding/activation remain `BLOCKED` pending independent deployer/admin PHRS meeting water level `W` and organizer starter/credentials.
+- **Current deployment/evidence paths:**
+  - Contracts: `contracts/src/LighthouseSponsor.sol`, `contracts/script/DeployPart04.s.sol`
+  - Tests & evidence: `contracts/test/LighthouseSponsor.t.sol`, `evidence/part04-local-boundary-report.json`
+- **Next phase / files to read:**
+  - Part 05 (`docs/prompts/05-sdk.md`), `packages/sdk/src/{network.ts,sponsoredTx.ts,passkeyWallet.ts,gasKey.ts}`, `contracts/src/LighthouseSponsor.sol`, `evidence/part04-local-boundary-report.json`.
 
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.

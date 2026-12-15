@@ -1,13 +1,13 @@
 # Progress ledger
 
-Initial status: planning kit only; Parts 01–03 local implementation and tests pass (`LOCAL PASS`), while live Atlantic deployment, live `0x53` broadcast, and organizer starter/credentials remain blocked.
+Initial status: planning kit only; Parts 01–04 local implementation and tests pass (`LOCAL PASS`), while live Atlantic deployment, live `0x53` broadcast, custom sponsor activation, and organizer starter/credentials remain blocked.
 
 | Part | Status | Evidence / notes |
 |---|---|---|
 | 01 | BLOCKED (LOCAL PASS + READ-ONLY ATLANTIC CONFIRMED) | `evidence/part01-network-probe.json`, SDK 3/3 (`LOCAL PASS`), Forge 4/4 (`LOCAL PASS`), P-256 `0x100` & `SponsorRegistry` (`ATLANTIC CONFIRMED`); live `0x53` broadcast & custom sponsor activation `BLOCKED` |
 | 02 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 32/32 (`LOCAL PASS`, incl. 5 fuzz suites), SDK 7/7 (`LOCAL PASS`), `scripts/webauthn-harness/` (`LOCAL PASS` syntax check); live Atlantic deploy & browser passkey tx `BLOCKED` |
 | 03 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 42/42 (`LOCAL PASS`, incl. 10 new GasKey tests & 2 fuzz suites), SDK 11/11 (`LOCAL PASS`, incl. 4 GasKey tests); live Atlantic deploy `BLOCKED` |
-| 04 | NOT RUN | Sponsorship policy |
+| 04 | BLOCKED (LOCAL PASS; LIVE ACTIVATION BLOCKED) | `LighthouseSponsor.sol`, Forge 50/50 (`LOCAL PASS`, incl. 8 sponsor/5A/5B/5C/fuzz tests), SDK 11/11 (`LOCAL PASS`), `evidence/part04-local-boundary-report.json` (`SIMULATED`); live Atlantic deploy & activation `BLOCKED` |
 | 05 | NOT RUN | Native SDK |
 | 06 | NOT RUN | Mandatory 5A/5B, B control; optional 5C |
 | 07 | NOT RUN | Database-free frontend |
@@ -104,6 +104,29 @@ Initial status: planning kit only; Parts 01–03 local implementation and tests 
   - Requested gas fields (`requestedGasBudget`, `requestedMaxGasPerTx`, `requestedTxQuota`) remain provisional until `LighthouseSponsor` / `willPay` is implemented in Part 04 and the sponsor independently calls `approveSponsorship`.
   - MVP enforces cumulative lifetime asset limits (no daily reset) and one active grant per `(wallet, agent)`.
 - **Suggested commit:** `feat: add unified agent GasKeys and scoped wallet execution`
+
+### Part 04 Record
+- **Part / date / status:** Part 04 / 2026-12-15 / `BLOCKED` (`LOCAL PASS` / `SIMULATED`; live Atlantic deploy & custom sponsor activation `BLOCKED`)
+- **Changed files:**
+  - Contracts & deploy script: `contracts/src/LighthouseSponsor.sol`, `contracts/script/DeployPart04.s.sol`
+  - Contract tests: `contracts/test/LighthouseSponsor.t.sol`, `contracts/test/utils/Vm.sol`
+  - Evidence report: `evidence/part04-local-boundary-report.json`
+  - Ledger updates: `Docs/PROGRESS.md`, `Docs/HANDOFF.md`, `Docs/DEPLOYMENTS.md`
+- **Commands and actual results:**
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` -> exit 0 (`50/50` tests passed, `0` failed, `0` skipped).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm test }` -> exit 0 (`11/11` SDK Vitest tests passed, `tsc --noEmit` clean).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS` / `SIMULATED`): `8/8` `LighthouseSponsorTest` (ERC-165 & `0x1e0cf379` compliance, independent sponsor consent, over-allocation guard, uncommitted-only withdraw & pending withdrawal block, authVersion update invalidation, 5A `payerData` spoofing & cross-wallet/entrypoint/value/nested-call isolation, 5B interleaved sponsored success + sponsored app-revert + direct self-paid `willPay` + rejected/sender-paid fallback + Account B control with full wei reconciliation against `MockSponsorRegistry`, 5C atomic 1-slot concurrency pool in both orderings, `2` fuzz suites x `256` runs); `42/42` Part 01–03 Foundry regression tests; `11/11` `@lighthouse/sdk` Vitest regression tests.
+  - Live Atlantic (`BLOCKED` / `NOT RUN`): `DeployPart04.s.sol` broadcast, live `SponsorRegistry` locking at water level `W`, and live `0x53` `willPay` execution not run (no independent funded deployer/admin key; assigned A/B/C accounts untouched).
+- **Public receipt links and evidence paths:**
+  - `evidence/part04-local-boundary-report.json` (`txHash: null`, explicitly labeled `LOCAL_FOUNDRY_SIMULATION`).
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS`): Pinned `ISponsor.willPay` implemented, independent sponsor consent & committed budget isolation enforced, local 5A/5B/B-control/5C/fuzz proofs pass, and Part 01–03 regressions pass.
+  - Unmet (`BLOCKED`): Live Atlantic deployment and live custom sponsor activation (conditional fallback retained until water-level `W` PHRS funding and organizer confirmation).
+- **Security limitations:**
+  - Pinned EIP-0x53 provides no post-execution refund/settlement callback and no EVM-level separator between native `0x53` `willPay` and direct self-paid EOA `willPay` (`msg.sender == tx.origin == ctx.sender`); `LighthouseSponsor` reserves worst-case `gasLimit * maxFeePerGas` and isolates per-grant quotas.
+  - Live Atlantic v18/v19 `SponsorRegistry` does not enforce ERC-165 checks (`LighthouseSponsor` implements `IERC165` for forward compatibility).
+- **Suggested commit:** `feat: implement native sponsorship policy and isolated gas budgets`
 
 ## Assigned quota ledger (no live calls yet)
 - A/B/C starting quotas: UNKNOWN (read-only verification pending; credentials not yet provisioned).
