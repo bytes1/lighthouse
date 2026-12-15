@@ -1,0 +1,44 @@
+# Deployments and live evidence
+
+No Lighthouse contract deployments yet. Only record public information. Never put private keys or database credentials here.
+
+| Item | Network | Address / public ID | Tx hash | Status |
+|---|---|---|---|---|
+| Factory | Atlantic | TBD | TBD | NOT RUN |
+| Wallet | Atlantic | TBD | TBD | NOT RUN |
+| Registry | Atlantic | TBD | TBD | NOT RUN |
+| Sponsor | Atlantic | TBD | TBD | NOT RUN |
+| MockUSDC | Atlantic | TBD | TBD | NOT RUN |
+| DemoSwap | Atlantic | TBD | TBD | NOT RUN |
+
+## Verified network facts (Part 01)
+- **Chain ID / RPC / WSS / Explorer:** `688689` (`0xa8231`) / `https://atlantic.dplabs-internal.com` / `wss://atlantic.dplabs-internal.com` / `https://atlantic.pharosscan.xyz/` (`ATLANTIC CONFIRMED` via live RPC `eth_chainId` and `docs.pharos.xyz/getting-started/network/atlantic-testnet.md`; public RPC rate limit: 500 req / 5m, max 64 pending tx/addr, `eth_getLogs` max 1,000 blocks).
+- **Official network & protocol contracts observed on Atlantic (block `34644430` / `0x210a1ce`):**
+  - EIP-7951 P-256 precompile: `0x0000000000000000000000000000000000000100`
+  - `ChainConfig` proxy: `0x3100000000000000000000000000000000000000` (`sponsor.enabled = "true"`, `consensus.max_block_txs_size = "1000"`, `chain.gas_price = "1000000000"`)
+  - `SponsorRegistry` proxy: `0x6971878d08a820dcd2ac83a879752788ade4f6c5` -> ERC-1967 impl `0x9a68e7edab08168e5f9cdd943d4290b1ad4af21a` (`paused = false`)
+  - Challenge Warmup `FaucetSponsor` proxy: `0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356` -> ERC-1967 impl `0x26851c8d750ba93156cde8c84c5aabe46e45f585` (locked balance `999950001518000000000` wei / ~`999.950001` PHRS, `periodSeconds = 86400`)
+  - Challenge Core `TargetedSponsor` proxy: `0x78e4F60a08118F57b63f063bAC296cC38a4adA66` -> ERC-1967 impl `0x1c3eefb9ee179c385995600a75c0c33ed50ffdc7` (locked balance `999997798118000000000` wei / ~`999.997798` PHRS)
+- **Pinned official sources & starter status:**
+  - `PharosNetwork/pharos-proposal` (`proposals/sponsored_transaction.md`): commit `64682a4369f17d061ebabb3bc8e3eddc4a39bb46` (2026-10-27)
+  - `PharosNetwork/examples`: commit `f08e921b7643f3ecfa5f388b8508778daa93b97a` (2026-07-31; does not include Dec 2026 gasless challenge starter)
+  - `PharosNetwork/resources` (`atlantic.version`): `Pharos-Atlantic-261202` (`version=19`, `epoch=19577`, `commit=28d7a6b52`)
+  - Official Notion challenge brief: `https://daffy-helicona-72b.notion.site/Build-Gasless-on-Pharos-Developer-Challenge-42be6346f1e880538bc4d1da4389ca72` (campaign baseline `v18.0`, dates `07/12/26 to 17/12/26`, exact UTC hour cutoff UNKNOWN)
+  - EIP-7951 specification: `https://eips.ethereum.org/EIPS/eip-7951`
+  - Organizer challenge starter repo / Quickstart & assigned A/B/C credentials: `BLOCKED / MISSING` (registration required via `https://forms.gle/7hU3vY5B9r3NMEKi7`; zero assigned quotas consumed)
+- **Node/client & toolchain versions:**
+  - Atlantic RPC `web3_clientVersion`: `portal/1.0.0` (latest block `baseFeePerGas`: `1000000000` wei, `eth_gasPrice`: `10000000000` wei, `eth_maxPriorityFeePerGas`: `0` wei, block `gasLimit`: `1000000000`)
+  - Host toolchain: Node `v26.14.0`, pnpm `12.26.0`, git `2.56.1.windows.1`; WSL2 Ubuntu Foundry `v1.10.1` (`/home/Gijo/.foundry/bin/{forge,cast,anvil}`), `solc 0.8.27`
+- **P-256 vector result:** `ATLANTIC CONFIRMED` at `0x0000000000000000000000000000000000000100` (`evidence/part01-network-probe.json`): valid 160-byte `hash || r || s || qx || qy` returned 32-byte `0x0000000000000000000000000000000000000000000000000000000000000001` (`eth_estimateGas = 39911`); 1-bit flipped hash, 1-bit flipped signature, and 32-byte truncated input all returned `0x`.
+- **Native transaction format / actual payer verification:**
+  - `LOCAL PASS`: 14-field EIP-2718 `0x53` RLP serialization/deserialization, `payer_digest`, `sender_digest`, EIP-2 low-`s` validation, and ECDSA recovery verified against the official `chain_id=1337` test vector (`0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe`) in `packages/sdk/test/sponsoredTx.test.ts`.
+  - Live Atlantic `0x53` broadcast & live RPC receipt/payer verification: `BLOCKED` (no independently funded, explicitly authorized non-assigned `DEV_SENDER_PRIVATE_KEY` configured; assigned A/B/C accounts intentionally untouched).
+- **Sponsor activation and funding state:**
+  - Read-only `ATLANTIC CONFIRMED`: `SponsorRegistry` is unpaused, `sponsor.enabled = "true"`, `lock()` / `lockFor()` are permissionless in dry-run `eth_call` (`"Nothing to lock"` at `value=0`, not AccessControl-gated). Both `FaucetSponsor` and `TargetedSponsor` contain `willPay` selector `0x1e0cf379` and hold ~1,000 PHRS locked. Live Atlantic `SponsorRegistry` bytecode does not enforce ERC-165 (`supportsInterface` reverts on live sponsor proxies).
+  - Custom sponsor live activation & address activation flow: `BLOCKED` (conditional fallback retained; requires independent PHRS funding to meet water level `W = min(M * G * P, 2^256 - 1)` and organizer Quickstart confirmation of exact `G`, `W`, and one-time address activation steps).
+- **Account A/B/C public addresses and roles:**
+  - Roles verified from official Notion brief Section 3: Account A (authorized, fixed quota), Account B (authorized, independent fixed quota for control tx), Account C (zero sponsorship quota for unauthorized tests).
+  - Public addresses & credentials: `UNKNOWN / BLOCKED` (pending registration; zero assigned quota consumed).
+- **Frontend URL and deployment commit:** `NOT RUN` (Part 07+).
+
+Part 06 evidence: record 5A/5B and B control receipt references, settlement sources, quota ledger and reconciliation report; 5C optional. No assigned quota usage before approved final run.

@@ -1,0 +1,64 @@
+{
+  "status": "NOT RUN",
+  "network": "Pharos Atlantic Testnet",
+  "chainId": null,
+  "starterRevision": null,
+  "policyAddress": null,
+  "customSponsorActivated": null,
+  "officialRulesVerified": false,
+  "livePlanApproval": null,
+  "startingQuotas": null,
+  "cases": [
+    {
+      "id": "5A-payerData-spoof",
+      "required": true,
+      "status": "NOT RUN",
+      "steps": []
+    },
+    {
+      "id": "5B-interleaved-reconciliation",
+      "required": true,
+      "status": "NOT RUN",
+      "steps": []
+    },
+    {
+      "id": "B-control",
+      "required": true,
+      "status": "NOT RUN",
+      "steps": []
+    },
+    {
+      "id": "5C-concurrent-one-slot",
+      "required": false,
+      "status": "NOT RUN",
+      "steps": []
+    }
+  ],
+  "stepFieldsWhenExecuted": [
+    "expected",
+    "actual",
+    "sender",
+    "claimedIdentity",
+    "txHash",
+    "transactionType",
+    "receiptPath",
+    "receiptStatus",
+    "blockNumber",
+    "transactionIndex",
+    "actualPayer",
+    "payerEvidence",
+    "balancesBefore",
+    "balancesAfter",
+    "quotaBefore",
+    "quotaAfter",
+    "gasLimit",
+    "gasUsed",
+    "effectiveGasPrice",
+    "settlementRecordPaths",
+    "reconciliationDelta",
+    "errorIfRejected"
+  ],
+  "limitations": [
+    "Template only. No live verification performed. 5A/5B/5C supplied by developer; official source verification pending."
+  ]
+}

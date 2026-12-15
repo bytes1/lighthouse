@@ -1,0 +1,82 @@
+{
+  "part": "01",
+  "timestampUtc": "2026-12-14T18:02:02.726Z",
+  "status": "READ_ONLY_ATLANTIC_CONFIRMED_LIVE_TX_BLOCKED",
+  "network": {
+    "rpcUrl": "https://atlantic.dplabs-internal.com",
+    "chainId": 688689,
+    "chainIdHex": "0xa8231",
+    "clientVersion": "portal/1.0.0",
+    "blockNumber": 34644430,
+    "blockNumberHex": "0x210a1ce",
+    "gasPriceWei": "10000000000",
+    "maxPriorityFeePerGasWei": "0",
+    "latestBlockBaseFeeWei": "1000000000",
+    "latestBlockGasLimit": "1000000000"
+  },
+  "chainConfig": {
+    "sponsor.enabled": "true",
+    "consensus.max_block_txs_size": "1000",
+    "chain.gas_price": "1000000000"
+  },
+  "p256Precompile": {
+    "precompileAddress": "0x0000000000000000000000000000000000000100",
+    "validResult": "0x0000000000000000000000000000000000000000000000000000000000000001",
+    "invalidHashResult": "0x",
+    "invalidSignatureResult": "0x",
+    "shortInputResult": "0x",
+    "estimatedGas": "39911",
+    "status": "ATLANTIC CONFIRMED"
+  },
+  "sponsorship": {
+    "sponsorRegistry": {
+      "address": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+      "proxyCodeBytes": 268,
+      "implementationAddress": "0x9a68e7edab08168e5f9cdd943d4290b1ad4af21a",
+      "implementationCodeBytes": 13689,
+      "paused": false,
+      "cfg": "0x3100000000000000000000000000000000000000",
+      "containsWillPaySelectorInBytecode": false,
+      "dryRunLockZeroValue": "execution reverted: Nothing to lock",
+      "dryRunLockForZeroValue": "execution reverted: Nothing to lock"
+    },
+    "sponsors": {
+      "faucetSponsor": {
+        "address": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+        "proxyCodeBytes": 268,
+        "implementationAddress": "0x26851c8d750ba93156cde8c84c5aabe46e45f585",
+        "implementationCodeBytes": 13952,
+        "hasWillPaySelectorInBytecode": true,
+        "registryConfigured": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+        "lockedBalanceWei": "999950001518000000000",
+        "lockedBalancePhrsApprox": "999.950001",
+        "pendingWithdrawalAmountWei": "0",
+        "pendingWithdrawalUnlockAt": "0",
+        "periodSeconds": "86400",
+        "supportsInterface01ffc9a7": "reverted (execution reverted: )",
+        "supportsInterface1e0cf379": "reverted (execution reverted: )"
+      },
+      "targetedSponsor": {
+        "address": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "proxyCodeBytes": 268,
+        "implementationAddress": "0x1c3eefb9ee179c385995600a75c0c33ed50ffdc7",
+        "implementationCodeBytes": 10850,
+        "hasWillPaySelectorInBytecode": true,
+        "registryConfigured": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+        "lockedBalanceWei": "999997798118000000000",
+        "lockedBalancePhrsApprox": "999.997798",
+        "pendingWithdrawalAmountWei": "0",
+        "pendingWithdrawalUnlockAt": "0",
+        "periodSeconds": null,
+        "supportsInterface01ffc9a7": "reverted (execution reverted: )",
+        "supportsInterface1e0cf379": "reverted (execution reverted: )"
+      }
+    }
+  },
+  "liveSponsoredTxProbe": {
+    "status": "BLOCKED",
+    "independentDevKeyConfigured": false,
+    "assignedAccountsUsed": false,
+    "reason": "No independently funded, explicitly authorized non-assigned DEV_SENDER_PRIVATE_KEY configured. Assigned A/B/C accounts must NOT be used before Part 06."
+  }
+}

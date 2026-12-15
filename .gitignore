@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+evidence/private/
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+.next/
+out/
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,16 @@
+{
+  "name": "lighthouse",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "verify:network": "node scripts/verify-network.mjs",
+    "test:sdk": "pnpm --filter @lighthouse/sdk test",
+    "typecheck": "pnpm --filter @lighthouse/sdk typecheck",
+    "test": "pnpm test:sdk",
+    "test:contracts": "wsl -- bash -lc 'cd \"/mnt/d/Light House/contracts\" && /home/Gijo/.foundry/bin/forge test -vv'"
+  }
+}
