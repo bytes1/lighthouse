@@ -1,7 +1,7 @@
 # Cross-agent handoff
 
 ## Current state
-Part 02 P-256 passkey smart wallet, strict WebAuthn verifier, CREATE2 factory, SDK passkey helpers, and local secure-context browser WebAuthn harness are implemented and verified locally (`LOCAL PASS`: Foundry `32/32`, SDK `7/7`, harness `node --check` exit `0`). Live Atlantic contract deployment and live browser passkey transaction remain `BLOCKED` (no `.env` / independently funded non-assigned deployer key), alongside Part 01 live `0x53` broadcast and custom sponsor activation blockers. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
+Part 03 unified agent GasKeys (`LighthouseGasKeyRegistry.sol`, extended `LighthouseWallet.sol` & `LighthouseWalletFactory.sol`, `MockUSDC.sol`, `DemoSwap.sol`, and `@lighthouse/sdk` `gasKey.ts`) are implemented and verified locally (`LOCAL PASS`: Foundry `42/42`, SDK `11/11`). Live Atlantic deployment, live `0x53` broadcast, and live custom sponsor activation remain `BLOCKED` due to unavailable independent development funding and organizer credentials. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
 
 ## Binding decisions
 - P-256 master passkey; one secp256k1 agent GasKey with independently enforced asset and sponsorship permissions.
@@ -75,6 +75,34 @@ Part 02 P-256 passkey smart wallet, strict WebAuthn verifier, CREATE2 factory, S
   - Harness: `scripts/webauthn-harness/{index.html,server.mjs}`
 - **Next phase / files to read:**
   - Part 03 (`docs/prompts/03-unified-gaskey.md`), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`. Notice `LighthouseWallet.sol` intentionally omits agent GasKeys in Part 02; Part 03 adds `LighthouseGasKeyRegistry` and the scoped agent execution path.
+
+### Part 03 — Decision Record (2026-12-15)
+- **Verified decisions and architecture:**
+  - Single secp256k1 key pair per agent (`GasKey`), stored and enforced in `LighthouseGasKeyRegistry.sol` with unique `grantId = keccak256(abi.encode(block.chainid, wallet, agent, sponsor, walletNonce))` and at most one active grant per `(wallet, agent)`.
+  - Passkey-authorized GasKey lifecycle on `LighthouseWallet.sol` (`authorizeGasKey`, `updateGasKey`, `revokeGasKey`) uses EIP-712 digests bound to `block.chainid`, `address(this)`, `opNonce`, `deadline`, `allowedRelayer`, and `expectedAuthVersion` (for updates/revokes). Static word concatenation (`bytes.concat(abi.encode(...), abi.encode(...))`) matches flat `viem` `encodeAbiParameters` byte-for-byte without hitting Solidity stack limits.
+  - Typed agent execution (`executeWithGasKey`) authenticates strictly via `msg.sender == grant.agent` (independent of sponsorship), checks `activeGrantId(address(this), msg.sender) == op.grantId`, enforces `validAfter <= block.timestamp <= validUntil`, `!grant.revoked`, `maxSpendPerTx`, cumulative lifetime `maxAssetSpend` (no daily reset), exact `allowedToken`, `allowedRecipient` (transfer) or `allowedAdapter` + `allowedOutputToken` + `recipient == address(this)` (swap), clears adapter allowances to `0` (`forceApprove(..., 0)`), updates `recordAssetUsage` before external calls (CEI + `nonReentrant`), and verifies pre/post balance deltas (`UnexpectedTokenOutflow`, `InsufficientOutputAmount`).
+  - Owner grant creation sets `sponsorStatus = PENDING` whenever `sponsor != address(0)`. Owner/wallet/agent cannot call `approveSponsorship`; requested gas fields (`requestedGasBudget`, `requestedMaxGasPerTx`, `requestedTxQuota`) are strictly **provisional** until the sponsor independently consents, and changing any requested gas field in `updateGasKey` resets `sponsorStatus` back to `PENDING` and zeroes approved gas fields.
+- **Interfaces and assumptions required by Part 04 (`LighthouseSponsor.sol` / `willPay`):**
+  1. **Registry interface (`IGasKeyRegistry`):**
+     - Read: `activeGrantId(wallet, agent) -> grantId`, `getGrant(grantId) -> GasKeyGrant`, `isSponsorApproved(grantId) -> bool`.
+     - Write (callable ONLY by `msg.sender == grant.sponsor`): `approveSponsorship(grantId, approvedGasBudget, approvedMaxGasPerTx, approvedTxQuota)`, `revokeSponsorship(grantId)`, `recordGasUsage(grantId, gasCostWei)`.
+  2. **`PaymentContext` <-> `GasKeyGrant` linkage assumption:**
+     - In a Pharos `0x53` transaction targeting `LighthouseWallet.executeWithGasKey(op)`, `ctx.sender` is the secp256k1 agent EOA (`msg.sender` on `willPay`), `ctx.calls[0].to` is `wallet`, and `ctx.calls[0].data` starts with `LighthouseWallet.executeWithGasKey.selector`.
+     - `LighthouseSponsor.willPay(ctx)` MUST identify the agent solely from `ctx.sender` (`msg.sender == ctx.sender` under native protocol call), NEVER from `ctx.payerData` (which is untrusted caller bytes — critical for boundary 5A!).
+     - `LighthouseSponsor` MUST check `grant = registry.getGrant(registry.activeGrantId(wallet, ctx.sender))`, require `grant.sponsor == address(this)`, `grant.sponsorStatus == SponsorApprovalStatus.APPROVED`, `!grant.revoked`, active time window, `ctx.gasLimit <= grant.approvedMaxGasPerTx`, `ctx.gasLimit * ctx.maxFeePerGas` within remaining `approvedGasBudget`, `grant.gasTxUsed < grant.approvedTxQuota`, and isolated sponsor-pool budget for `(wallet, agent)` before returning `true` and recording conservative gas reservation/usage.
+  3. **Direct self-paid `willPay` & callback safety assumption:**
+     - Because an EOA can call `willPay` directly in a regular transaction with `msg.sender == ctx.sender` (boundary 5B), Part 04 MUST ensure direct calls cannot charge or lock another account's quota and must document any non-protocol call behavior honestly.
+- **Commands that worked (without secrets):**
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` (`BypassSandbox: true`) -> exit 0, `42/42` passed (`4/4` `PharosProtocolProbeTest`, `14/14` `WebAuthnVerifierTest`, `14/14` `LighthouseWalletTest`, `10/10` `GasKeyTest` incl. `2` fuzz suites x `256` runs).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm --filter @lighthouse/sdk build }; if ($LASTEXITCODE -eq 0) { pnpm test }` (`BypassSandbox: true`) -> exit 0 (`11/11` SDK Vitest tests passed across `sponsoredTx.test.ts`, `passkeyWallet.test.ts`, `gasKey.test.ts`).
+- **Remaining blockers and exact prerequisites:**
+  - Live Atlantic deployment (`DeployPart03.s.sol`) and live on-chain tests remain `BLOCKED` pending an independently funded, explicitly authorized non-assigned `DEPLOYER_PRIVATE_KEY` in `.env`.
+- **Current deployment/evidence paths:**
+  - Contracts: `contracts/src/{LighthouseGasKeyRegistry.sol,LighthouseWallet.sol,LighthouseWalletFactory.sol}`, `contracts/src/interfaces/{IGasKeyRegistry.sol,IDemoSwap.sol}`, `contracts/src/demo/{MockUSDC.sol,DemoSwap.sol}`, `contracts/script/DeployPart03.s.sol`
+  - Tests: `contracts/test/GasKey.t.sol`
+  - SDK: `packages/sdk/src/{gasKey.ts,passkeyWallet.ts,index.ts}`, `packages/sdk/test/gasKey.test.ts`
+- **Next phase / files to read:**
+  - Part 04 (`docs/prompts/04-native-sponsor.md`), `contracts/src/interfaces/ISponsor.sol`, `contracts/src/interfaces/ISponsorRegistry.sol`, `contracts/src/interfaces/IGasKeyRegistry.sol`, `docs/SECURITY.md`.
 
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.

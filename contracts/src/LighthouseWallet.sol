@@ -5,11 +5,21 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IWebAuthnVerifier, WebAuthnAssertion} from "./interfaces/IWebAuthnVerifier.sol";
+import {
+    GasKeyCreateParams,
+    GasKeyGrant,
+    GasKeyUpdateParams,
+    IGasKeyRegistry,
+    OP_APPROVED_SWAP,
+    OP_ERC20_TRANSFER
+} from "./interfaces/IGasKeyRegistry.sol";
+import {IDemoSwap} from "./interfaces/IDemoSwap.sol";
 
 /// @title LighthouseWallet
-/// @notice Passkey-controlled smart contract wallet on Pharos.
-/// @dev Controlled exclusively by a single WebAuthn P-256 passkey (no relayer ownership, no ERC-4337,
-///      no delegatecall, no mutable ownership). Deployed as EIP-1167 clones via LighthouseWalletFactory.
+/// @notice Passkey-controlled smart contract wallet on Pharos with unified, scoped agent GasKeys.
+/// @dev Owner operations require WebAuthn P-256 assertions. Agent operations authenticate via
+///      `msg.sender` against `LighthouseGasKeyRegistry` and enforce typed, wallet-proceeds-only
+///      actions with zero arbitrary calls, approvals, ownership updates, or delegatecall.
 contract LighthouseWallet is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -30,17 +40,48 @@ contract LighthouseWallet is ReentrancyGuard {
         address allowedRelayer;
     }
 
+    enum AgentActionKind {
+        ERC20_TRANSFER,
+        APPROVED_SWAP
+    }
+
+    struct AgentOperation {
+        bytes32 grantId;
+        AgentActionKind kind;
+        address tokenIn;
+        address tokenOut;
+        address adapter;
+        address recipient;
+        uint256 amountIn;
+        uint256 minAmountOut;
+        uint64 deadline;
+    }
+
     bytes32 public constant DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 public constant DOMAIN_NAME_HASH = keccak256("LighthouseWallet");
     bytes32 public constant DOMAIN_VERSION_HASH = keccak256("1");
+
     bytes32 public constant OPERATION_TYPEHASH =
         keccak256(
             "OwnerOperation(uint8 kind,address target,address recipient,uint256 value,bytes32 dataHash,uint256 nonce,uint64 deadline,address allowedRelayer)"
         );
+    bytes32 public constant GASKEY_CREATE_TYPEHASH =
+        keccak256(
+            "AuthorizeGasKey(address agent,address sponsor,uint8 allowedOpsMask,address allowedToken,address allowedOutputToken,address allowedAdapter,address allowedRecipient,uint256 maxAssetSpend,uint256 maxSpendPerTx,uint256 requestedGasBudget,uint64 requestedMaxGasPerTx,uint32 requestedTxQuota,uint64 validAfter,uint64 validUntil,uint256 opNonce,uint64 deadline,address allowedRelayer)"
+        );
+    bytes32 public constant GASKEY_UPDATE_TYPEHASH =
+        keccak256(
+            "UpdateGasKey(bytes32 grantId,uint32 expectedAuthVersion,uint8 allowedOpsMask,address allowedToken,address allowedOutputToken,address allowedAdapter,address allowedRecipient,uint256 maxAssetSpend,uint256 maxSpendPerTx,uint256 requestedGasBudget,uint64 requestedMaxGasPerTx,uint32 requestedTxQuota,uint64 validAfter,uint64 validUntil,uint256 opNonce,uint64 deadline,address allowedRelayer)"
+        );
+    bytes32 public constant GASKEY_REVOKE_TYPEHASH =
+        keccak256(
+            "RevokeGasKey(bytes32 grantId,uint32 expectedAuthVersion,uint256 opNonce,uint64 deadline,address allowedRelayer)"
+        );
 
     address public immutable verifier;
     address public immutable factory;
+    address public immutable gasKeyRegistry;
 
     bool private _initialized;
     bytes32 public ownerPubKeyX;
@@ -62,6 +103,10 @@ contract LighthouseWallet is ReentrancyGuard {
     error InvalidOperation();
     error InvalidPasskeyAssertion();
     error ExecutionFailed(bytes returnData);
+    error InvalidAgentCaller();
+    error InactiveGasKey();
+    error UnexpectedTokenOutflow(uint256 actualSpent, uint256 maxAllowed);
+    error InsufficientOutputAmount(uint256 actualReceived, uint256 minExpected);
 
     event WalletInitialized(
         bytes32 indexed ownerPubKeyX,
@@ -79,13 +124,24 @@ contract LighthouseWallet is ReentrancyGuard {
         address relayer,
         bytes32 digest
     );
+    event GasKeyExecuted(
+        bytes32 indexed grantId,
+        address indexed agent,
+        AgentActionKind indexed kind,
+        address tokenIn,
+        address tokenOut,
+        address recipient,
+        uint256 amountIn,
+        uint256 amountOut
+    );
 
-    constructor(address _verifier, address _factory) {
-        if (_verifier == address(0) || _factory == address(0)) {
+    constructor(address _verifier, address _factory, address _gasKeyRegistry) {
+        if (_verifier == address(0) || _factory == address(0) || _gasKeyRegistry == address(0)) {
             revert ZeroAddress();
         }
         verifier = _verifier;
         factory = _factory;
+        gasKeyRegistry = _gasKeyRegistry;
         // Permanently lock the implementation contract against direct initialization.
         _initialized = true;
     }
@@ -164,45 +220,110 @@ contract LighthouseWallet is ReentrancyGuard {
         return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
     }
 
+    function getCreateGasKeyDigest(
+        GasKeyCreateParams calldata params,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer
+    ) public view returns (bytes32) {
+        bytes32 structHash = keccak256(
+            bytes.concat(
+                abi.encode(
+                    GASKEY_CREATE_TYPEHASH,
+                    params.agent,
+                    params.sponsor,
+                    params.allowedOpsMask,
+                    params.allowedToken,
+                    params.allowedOutputToken,
+                    params.allowedAdapter,
+                    params.allowedRecipient,
+                    params.maxAssetSpend,
+                    params.maxSpendPerTx
+                ),
+                abi.encode(
+                    params.requestedGasBudget,
+                    params.requestedMaxGasPerTx,
+                    params.requestedTxQuota,
+                    params.validAfter,
+                    params.validUntil,
+                    opNonce,
+                    deadline,
+                    allowedRelayer
+                )
+            )
+        );
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
+    }
+
+    function getUpdateGasKeyDigest(
+        GasKeyUpdateParams calldata params,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer
+    ) public view returns (bytes32) {
+        bytes32 structHash = keccak256(
+            bytes.concat(
+                abi.encode(
+                    GASKEY_UPDATE_TYPEHASH,
+                    params.grantId,
+                    params.expectedAuthVersion,
+                    params.allowedOpsMask,
+                    params.allowedToken,
+                    params.allowedOutputToken,
+                    params.allowedAdapter,
+                    params.allowedRecipient,
+                    params.maxAssetSpend,
+                    params.maxSpendPerTx
+                ),
+                abi.encode(
+                    params.requestedGasBudget,
+                    params.requestedMaxGasPerTx,
+                    params.requestedTxQuota,
+                    params.validAfter,
+                    params.validUntil,
+                    opNonce,
+                    deadline,
+                    allowedRelayer
+                )
+            )
+        );
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
+    }
+
+    function getRevokeGasKeyDigest(
+        bytes32 grantId,
+        uint32 expectedAuthVersion,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer
+    ) public view returns (bytes32) {
+        bytes32 structHash = keccak256(
+            abi.encode(
+                GASKEY_REVOKE_TYPEHASH,
+                grantId,
+                expectedAuthVersion,
+                opNonce,
+                deadline,
+                allowedRelayer
+            )
+        );
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
+    }
+
     /// @notice Executes an owner-signed operation verified by the owner's WebAuthn passkey.
-    /// @dev Any relayer may submit when `op.allowedRelayer == address(0)`, or only `op.allowedRelayer`
-    ///      otherwise. Relayers cannot mutate any operation field without invalidating the digest.
     function executeWithPasskey(
         OwnerOperation calldata op,
         WebAuthnAssertion calldata assertion
     ) external nonReentrant returns (bytes memory result) {
-        if (!_initialized) {
-            revert NotInitialized();
-        }
-        if (op.deadline == 0 || block.timestamp > op.deadline) {
-            revert OperationExpired();
-        }
-        if (op.nonce != _nonce) {
-            revert InvalidNonce();
-        }
-        if (op.allowedRelayer != address(0) && msg.sender != op.allowedRelayer) {
-            revert UnauthorizedRelayer();
-        }
-
         _validateOperationShape(op);
-
         bytes32 digest = getOperationDigest(op);
-        bool valid = IWebAuthnVerifier(verifier).verifyAssertion(
+        uint256 currentNonce = _verifyPasskeyAndConsumeNonce(
             digest,
-            assertion,
-            ownerPubKeyX,
-            ownerPubKeyY,
-            rpIdHash,
-            allowedOrigin
+            op.nonce,
+            op.deadline,
+            op.allowedRelayer,
+            assertion
         );
-        if (!valid) {
-            revert InvalidPasskeyAssertion();
-        }
-
-        uint256 currentNonce = _nonce;
-        unchecked {
-            _nonce = currentNonce + 1;
-        }
 
         if (op.kind == OperationKind.NATIVE_TRANSFER) {
             (bool ok, bytes memory ret) = op.target.call{value: op.value}("");
@@ -232,6 +353,158 @@ contract LighthouseWallet is ReentrancyGuard {
         );
     }
 
+    /// @notice Registers a unified GasKey grant authorized by the owner's passkey.
+    function authorizeGasKey(
+        GasKeyCreateParams calldata params,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer,
+        WebAuthnAssertion calldata assertion
+    ) external nonReentrant returns (bytes32 grantId) {
+        bytes32 digest = getCreateGasKeyDigest(params, opNonce, deadline, allowedRelayer);
+        _verifyPasskeyAndConsumeNonce(digest, opNonce, deadline, allowedRelayer, assertion);
+        grantId = IGasKeyRegistry(gasKeyRegistry).registerGrant(params);
+    }
+
+    /// @notice Updates an existing GasKey's permissions/limits authorized by the owner's passkey.
+    function updateGasKey(
+        GasKeyUpdateParams calldata params,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer,
+        WebAuthnAssertion calldata assertion
+    ) external nonReentrant {
+        bytes32 digest = getUpdateGasKeyDigest(params, opNonce, deadline, allowedRelayer);
+        _verifyPasskeyAndConsumeNonce(digest, opNonce, deadline, allowedRelayer, assertion);
+        IGasKeyRegistry(gasKeyRegistry).updateGrant(params);
+    }
+
+    /// @notice Permanently revokes a GasKey grant authorized by the owner's passkey.
+    function revokeGasKey(
+        bytes32 grantId,
+        uint32 expectedAuthVersion,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer,
+        WebAuthnAssertion calldata assertion
+    ) external nonReentrant {
+        bytes32 digest = getRevokeGasKeyDigest(
+            grantId,
+            expectedAuthVersion,
+            opNonce,
+            deadline,
+            allowedRelayer
+        );
+        _verifyPasskeyAndConsumeNonce(digest, opNonce, deadline, allowedRelayer, assertion);
+        IGasKeyRegistry(gasKeyRegistry).revokeGrant(grantId, expectedAuthVersion);
+    }
+
+    /// @notice Executes a typed, bounded operation authenticated via the agent's secp256k1 msg.sender.
+    /// @dev Enforces asset limits on-chain independently of gas sponsorship status.
+    function executeWithGasKey(
+        AgentOperation calldata op
+    ) external nonReentrant returns (uint256 amountOut) {
+        if (!_initialized) {
+            revert NotInitialized();
+        }
+        if (op.deadline == 0 || block.timestamp > op.deadline) {
+            revert OperationExpired();
+        }
+        if (op.amountIn == 0) {
+            revert InvalidOperation();
+        }
+
+        GasKeyGrant memory grant = IGasKeyRegistry(gasKeyRegistry).getGrant(op.grantId);
+        if (grant.wallet != address(this) || grant.agent != msg.sender) {
+            revert InvalidAgentCaller();
+        }
+        if (
+            IGasKeyRegistry(gasKeyRegistry).activeGrantId(address(this), msg.sender) != op.grantId ||
+            grant.revoked ||
+            block.timestamp < grant.validAfter ||
+            block.timestamp > grant.validUntil
+        ) {
+            revert InactiveGasKey();
+        }
+        if (op.tokenIn != grant.allowedToken || op.amountIn > grant.maxSpendPerTx) {
+            revert InvalidOperation();
+        }
+
+        _validateAgentActionShape(op, grant);
+
+        uint256 tokenInBefore = IERC20(op.tokenIn).balanceOf(address(this));
+        if (tokenInBefore < op.amountIn) {
+            revert InvalidOperation();
+        }
+
+        // CEI: update lifetime asset accounting before external token/swap interactions.
+        IGasKeyRegistry(gasKeyRegistry).recordAssetUsage(op.grantId, op.amountIn);
+
+        if (op.kind == AgentActionKind.ERC20_TRANSFER) {
+            IERC20(op.tokenIn).safeTransfer(op.recipient, op.amountIn);
+            amountOut = 0;
+        } else {
+            amountOut = _executeAgentSwap(op);
+        }
+
+        uint256 tokenInAfter = IERC20(op.tokenIn).balanceOf(address(this));
+        if (tokenInBefore > tokenInAfter) {
+            uint256 actualSpent = tokenInBefore - tokenInAfter;
+            if (actualSpent > op.amountIn) {
+                revert UnexpectedTokenOutflow(actualSpent, op.amountIn);
+            }
+        }
+
+        emit GasKeyExecuted(
+            op.grantId,
+            msg.sender,
+            op.kind,
+            op.tokenIn,
+            op.tokenOut,
+            op.recipient,
+            op.amountIn,
+            amountOut
+        );
+    }
+
+    function _verifyPasskeyAndConsumeNonce(
+        bytes32 digest,
+        uint256 opNonce,
+        uint64 deadline,
+        address allowedRelayer,
+        WebAuthnAssertion calldata assertion
+    ) private returns (uint256 currentNonce) {
+        if (!_initialized) {
+            revert NotInitialized();
+        }
+        if (deadline == 0 || block.timestamp > deadline) {
+            revert OperationExpired();
+        }
+        currentNonce = _nonce;
+        if (opNonce != currentNonce) {
+            revert InvalidNonce();
+        }
+        if (allowedRelayer != address(0) && msg.sender != allowedRelayer) {
+            revert UnauthorizedRelayer();
+        }
+
+        bool valid = IWebAuthnVerifier(verifier).verifyAssertion(
+            digest,
+            assertion,
+            ownerPubKeyX,
+            ownerPubKeyY,
+            rpIdHash,
+            allowedOrigin
+        );
+        if (!valid) {
+            revert InvalidPasskeyAssertion();
+        }
+
+        unchecked {
+            _nonce = currentNonce + 1;
+        }
+    }
+
     function _validateOperationShape(OwnerOperation calldata op) private view {
         if (op.target == address(0) || op.target == address(this)) {
             revert InvalidOperation();
@@ -250,6 +523,62 @@ contract LighthouseWallet is ReentrancyGuard {
             }
         } else {
             revert InvalidOperation();
+        }
+    }
+
+    function _validateAgentActionShape(
+        AgentOperation calldata op,
+        GasKeyGrant memory grant
+    ) private view {
+        if (op.kind == AgentActionKind.ERC20_TRANSFER) {
+            if (
+                (grant.allowedOpsMask & OP_ERC20_TRANSFER) == 0 ||
+                op.tokenOut != address(0) ||
+                op.adapter != address(0) ||
+                op.minAmountOut != 0 ||
+                op.recipient != grant.allowedRecipient ||
+                op.recipient == address(0)
+            ) {
+                revert InvalidOperation();
+            }
+        } else if (op.kind == AgentActionKind.APPROVED_SWAP) {
+            if (
+                (grant.allowedOpsMask & OP_APPROVED_SWAP) == 0 ||
+                op.adapter != grant.allowedAdapter ||
+                op.adapter == address(0) ||
+                op.adapter == address(this) ||
+                op.tokenOut != grant.allowedOutputToken ||
+                op.tokenOut == address(0) ||
+                op.recipient != address(this) ||
+                op.minAmountOut == 0
+            ) {
+                revert InvalidOperation();
+            }
+        } else {
+            revert InvalidOperation();
+        }
+    }
+
+    function _executeAgentSwap(AgentOperation calldata op) private returns (uint256 amountOut) {
+        uint256 tokenOutBefore = IERC20(op.tokenOut).balanceOf(address(this));
+
+        IERC20(op.tokenIn).forceApprove(op.adapter, op.amountIn);
+        amountOut = IDemoSwap(op.adapter).swapExactTokensForTokens(
+            op.tokenIn,
+            op.tokenOut,
+            op.amountIn,
+            op.minAmountOut,
+            address(this),
+            op.deadline
+        );
+        IERC20(op.tokenIn).forceApprove(op.adapter, 0);
+
+        uint256 tokenOutAfter = IERC20(op.tokenOut).balanceOf(address(this));
+        uint256 actualReceived = tokenOutAfter >= tokenOutBefore
+            ? tokenOutAfter - tokenOutBefore
+            : 0;
+        if (actualReceived < op.minAmountOut || amountOut < op.minAmountOut) {
+            revert InsufficientOutputAmount(actualReceived, op.minAmountOut);
         }
     }
 

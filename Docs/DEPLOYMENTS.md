@@ -7,10 +7,10 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 | WebAuthnVerifier | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | Factory | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | Wallet | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Registry | Atlantic | TBD | TBD | NOT RUN |
+| Registry | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 | Sponsor | Atlantic | TBD | TBD | NOT RUN |
-| MockUSDC | Atlantic | TBD | TBD | NOT RUN |
-| DemoSwap | Atlantic | TBD | TBD | NOT RUN |
+| MockUSDC | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
+| DemoSwap | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
 
 ## Verified network facts (Part 01)
 - **Chain ID / RPC / WSS / Explorer:** `688689` (`0xa8231`) / `https://atlantic.dplabs-internal.com` / `wss://atlantic.dplabs-internal.com` / `https://atlantic.pharosscan.xyz/` (`ATLANTIC CONFIRMED` via live RPC `eth_chainId` and `docs.pharos.xyz/getting-started/network/atlantic-testnet.md`; public RPC rate limit: 500 req / 5m, max 64 pending tx/addr, `eth_getLogs` max 1,000 blocks).
@@ -45,5 +45,8 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 ## Part 02 contract & harness status
 - **Contracts (`LOCAL PASS` / live Atlantic deploy `BLOCKED`):** `WebAuthnVerifier.sol`, `LighthouseWallet.sol` (EIP-1167 cloneable, immutable `verifier` + `factory`, OZ `ReentrancyGuard` + `SafeERC20`), `LighthouseWalletFactory.sol` (CREATE2 + atomic `initialize`), and `contracts/script/DeployPart02.s.sol` verified locally via `forge test --hardfork osaka -vv` (`32/32` passed, including `5` fuzz suites x `256` runs). Live Atlantic deployment and live owner-passkey transaction receipt are `BLOCKED` because no `.env` / independently funded non-assigned `DEPLOYER_PRIVATE_KEY` is present.
 - **Browser WebAuthn harness (`LOCAL PASS` syntax check / live browser ceremony `NOT RUN` on Atlantic):** `scripts/webauthn-harness/{index.html,server.mjs}` provides a real `navigator.credentials.create/get` secure-context harness (`http://localhost:8787`), distinct from synthetic Foundry `vm.signP256` and Node `crypto` test fixtures.
+
+## Part 03 contract & SDK status
+- **Contracts (`LOCAL PASS` / live Atlantic deploy `BLOCKED`):** `LighthouseGasKeyRegistry.sol`, extended `LighthouseWallet.sol` (`authorizeGasKey`, `updateGasKey`, `revokeGasKey`, `executeWithGasKey`), extended `LighthouseWalletFactory.sol`, `MockUSDC.sol`, `DemoSwap.sol`, and `contracts/script/DeployPart03.s.sol` verified locally via `forge test --hardfork osaka -vv` (`42/42` passed, including `2` new GasKey fuzz suites x `256` runs and all Part 01/02 regressions). Live Atlantic deployment remains `BLOCKED` (no `.env` / independently funded non-assigned `DEPLOYER_PRIVATE_KEY`).
 
 Part 06 evidence: record 5A/5B and B control receipt references, settlement sources, quota ledger and reconciliation report; 5C optional. No assigned quota usage before approved final run.

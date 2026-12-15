@@ -9,6 +9,7 @@ import {LighthouseWallet} from "./LighthouseWallet.sol";
 /// @notice Deploys deterministic EIP-1167 LighthouseWallet clones with atomic initialization.
 contract LighthouseWalletFactory {
     address public immutable verifier;
+    address public immutable gasKeyRegistry;
     address public immutable implementation;
 
     error ZeroAddress();
@@ -26,12 +27,13 @@ contract LighthouseWalletFactory {
         address deployer
     );
 
-    constructor(address _verifier) {
-        if (_verifier == address(0)) {
+    constructor(address _verifier, address _gasKeyRegistry) {
+        if (_verifier == address(0) || _gasKeyRegistry == address(0)) {
             revert ZeroAddress();
         }
         verifier = _verifier;
-        implementation = address(new LighthouseWallet(_verifier, address(this)));
+        gasKeyRegistry = _gasKeyRegistry;
+        implementation = address(new LighthouseWallet(_verifier, address(this), _gasKeyRegistry));
     }
 
     function computeSalt(

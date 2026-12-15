@@ -67,6 +67,7 @@ export const WEBAUTHN_VERIFIER_ABI = parseAbi([
 
 export const LIGHTHOUSE_WALLET_FACTORY_ABI = parseAbi([
   "function verifier() external view returns (address)",
+  "function gasKeyRegistry() external view returns (address)",
   "function implementation() external view returns (address)",
   "function computeSalt(bytes32 ownerPubKeyX, bytes32 ownerPubKeyY, bytes32 rpIdHash, string allowedOrigin, bytes32 userSalt) external pure returns (bytes32)",
   "function predictWalletAddress(bytes32 ownerPubKeyX, bytes32 ownerPubKeyY, bytes32 rpIdHash, string allowedOrigin, bytes32 userSalt) external view returns (address)",
@@ -77,6 +78,7 @@ export const LIGHTHOUSE_WALLET_FACTORY_ABI = parseAbi([
 export const LIGHTHOUSE_WALLET_ABI = parseAbi([
   "function verifier() external view returns (address)",
   "function factory() external view returns (address)",
+  "function gasKeyRegistry() external view returns (address)",
   "function initialized() external view returns (bool)",
   "function nonce() external view returns (uint256)",
   "function ownerPublicKey() external view returns (bytes32 qx, bytes32 qy)",
@@ -84,7 +86,14 @@ export const LIGHTHOUSE_WALLET_ABI = parseAbi([
   "function allowedOrigin() external view returns (string)",
   "function domainSeparator() external view returns (bytes32)",
   "function getOperationDigest((uint8 kind, address target, address recipient, uint256 value, bytes data, uint256 nonce, uint64 deadline, address allowedRelayer) op) external view returns (bytes32)",
-  "function executeWithPasskey((uint8 kind, address target, address recipient, uint256 value, bytes data, uint256 nonce, uint64 deadline, address allowedRelayer) op, (bytes authenticatorData, string clientDataJSON, bytes32 r, bytes32 s) assertion) external returns (bytes result)"
+  "function executeWithPasskey((uint8 kind, address target, address recipient, uint256 value, bytes data, uint256 nonce, uint64 deadline, address allowedRelayer) op, (bytes authenticatorData, string clientDataJSON, bytes32 r, bytes32 s) assertion) external returns (bytes result)",
+  "function getCreateGasKeyDigest((address agent, address sponsor, uint8 allowedOpsMask, address allowedToken, address allowedOutputToken, address allowedAdapter, address allowedRecipient, uint256 maxAssetSpend, uint256 maxSpendPerTx, uint256 requestedGasBudget, uint64 requestedMaxGasPerTx, uint32 requestedTxQuota, uint64 validAfter, uint64 validUntil) params, uint256 opNonce, uint64 deadline, address allowedRelayer) external view returns (bytes32)",
+  "function getUpdateGasKeyDigest((bytes32 grantId, uint32 expectedAuthVersion, uint8 allowedOpsMask, address allowedToken, address allowedOutputToken, address allowedAdapter, address allowedRecipient, uint256 maxAssetSpend, uint256 maxSpendPerTx, uint256 requestedGasBudget, uint64 requestedMaxGasPerTx, uint32 requestedTxQuota, uint64 validAfter, uint64 validUntil) params, uint256 opNonce, uint64 deadline, address allowedRelayer) external view returns (bytes32)",
+  "function getRevokeGasKeyDigest(bytes32 grantId, uint32 expectedAuthVersion, uint256 opNonce, uint64 deadline, address allowedRelayer) external view returns (bytes32)",
+  "function authorizeGasKey((address agent, address sponsor, uint8 allowedOpsMask, address allowedToken, address allowedOutputToken, address allowedAdapter, address allowedRecipient, uint256 maxAssetSpend, uint256 maxSpendPerTx, uint256 requestedGasBudget, uint64 requestedMaxGasPerTx, uint32 requestedTxQuota, uint64 validAfter, uint64 validUntil) params, uint256 opNonce, uint64 deadline, address allowedRelayer, (bytes authenticatorData, string clientDataJSON, bytes32 r, bytes32 s) assertion) external returns (bytes32 grantId)",
+  "function updateGasKey((bytes32 grantId, uint32 expectedAuthVersion, uint8 allowedOpsMask, address allowedToken, address allowedOutputToken, address allowedAdapter, address allowedRecipient, uint256 maxAssetSpend, uint256 maxSpendPerTx, uint256 requestedGasBudget, uint64 requestedMaxGasPerTx, uint32 requestedTxQuota, uint64 validAfter, uint64 validUntil) params, uint256 opNonce, uint64 deadline, address allowedRelayer, (bytes authenticatorData, string clientDataJSON, bytes32 r, bytes32 s) assertion) external",
+  "function revokeGasKey(bytes32 grantId, uint32 expectedAuthVersion, uint256 opNonce, uint64 deadline, address allowedRelayer, (bytes authenticatorData, string clientDataJSON, bytes32 r, bytes32 s) assertion) external",
+  "function executeWithGasKey((bytes32 grantId, uint8 kind, address tokenIn, address tokenOut, address adapter, address recipient, uint256 amountIn, uint256 minAmountOut, uint64 deadline) op) external returns (uint256 amountOut)"
 ]);
 
 const DOMAIN_TYPEHASH = keccak256(

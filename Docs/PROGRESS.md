@@ -1,12 +1,12 @@
 # Progress ledger
 
-Initial status: planning kit only; Part 01 and Part 02 local implementation and tests pass (`LOCAL PASS`), while live Atlantic deployment, live `0x53` broadcast, and organizer starter/credentials remain blocked.
+Initial status: planning kit only; Parts 01–03 local implementation and tests pass (`LOCAL PASS`), while live Atlantic deployment, live `0x53` broadcast, and organizer starter/credentials remain blocked.
 
 | Part | Status | Evidence / notes |
 |---|---|---|
 | 01 | BLOCKED (LOCAL PASS + READ-ONLY ATLANTIC CONFIRMED) | `evidence/part01-network-probe.json`, SDK 3/3 (`LOCAL PASS`), Forge 4/4 (`LOCAL PASS`), P-256 `0x100` & `SponsorRegistry` (`ATLANTIC CONFIRMED`); live `0x53` broadcast & custom sponsor activation `BLOCKED` |
 | 02 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 32/32 (`LOCAL PASS`, incl. 5 fuzz suites), SDK 7/7 (`LOCAL PASS`), `scripts/webauthn-harness/` (`LOCAL PASS` syntax check); live Atlantic deploy & browser passkey tx `BLOCKED` |
-| 03 | NOT RUN | Agent permissions |
+| 03 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 42/42 (`LOCAL PASS`, incl. 10 new GasKey tests & 2 fuzz suites), SDK 11/11 (`LOCAL PASS`, incl. 4 GasKey tests); live Atlantic deploy `BLOCKED` |
 | 04 | NOT RUN | Sponsorship policy |
 | 05 | NOT RUN | Native SDK |
 | 06 | NOT RUN | Mandatory 5A/5B, B control; optional 5C |
@@ -81,6 +81,29 @@ Initial status: planning kit only; Part 01 and Part 02 local implementation and 
   - Local `vm.signP256` and Node `crypto` fixtures are synthetic P-256 tests, not real hardware/browser authenticator ceremonies (browser harness provided for interactive testing).
   - `LighthouseWallet` is intentionally single-owner passkey only in Part 02; scoped agent GasKeys (`executeWithGasKey`) are deferred to Part 03.
 - **Suggested commit:** `feat: implement P-256 passkey smart wallet and factory`
+
+### Part 03 Record
+- **Part / date / status:** Part 03 / 2026-12-15 / `BLOCKED` (`LOCAL PASS`; live Atlantic deploy `BLOCKED`)
+- **Changed files:**
+  - Contracts & scripts: `contracts/src/interfaces/IGasKeyRegistry.sol`, `contracts/src/interfaces/IDemoSwap.sol`, `contracts/src/LighthouseGasKeyRegistry.sol`, `contracts/src/demo/MockUSDC.sol`, `contracts/src/demo/DemoSwap.sol`, `contracts/src/LighthouseWallet.sol`, `contracts/src/LighthouseWalletFactory.sol`, `contracts/script/DeployPart02.s.sol`, `contracts/script/DeployPart03.s.sol`
+  - Contract tests: `contracts/test/GasKey.t.sol`, `contracts/test/LighthouseWallet.t.sol`
+  - SDK: `packages/sdk/src/gasKey.ts`, `packages/sdk/src/passkeyWallet.ts`, `packages/sdk/src/index.ts`, `packages/sdk/test/gasKey.test.ts`
+  - Ledger updates: `Docs/PROGRESS.md`, `Docs/HANDOFF.md`, `Docs/DEPLOYMENTS.md`
+- **Commands and actual results:**
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` -> exit 0 (`42/42` tests passed, `0` failed, `0` skipped).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm --filter @lighthouse/sdk build }; if ($LASTEXITCODE -eq 0) { pnpm test }` -> exit 0 (`11/11` Vitest tests passed, `tsc --noEmit` & `tsc` clean).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS`): `10/10` `GasKeyTest` (passkey creation & pending sponsor status, owner cannot self-approve, agent ERC-20 transfer & DemoSwap without second passkey, zero residual allowance, unauthorized callers, per-tx & cumulative lifetime caps, token/recipient/adapter/slippage substitutions, `validAfter`/`validUntil`/revocation, `updateGasKey` version/replay/no-spend-reset/gas-change-resets-sponsor, cross-wallet isolation, local Account A vs Account B independent allocations, privilege escalation, over-draining token, reentrant token, lying swap adapter, `2` fuzz suites x `256` runs); `14/14` `LighthouseWalletTest` (Part 02 regression); `14/14` `WebAuthnVerifierTest` (Part 02 regression); `4/4` `PharosProtocolProbeTest` (Part 01 regression); `11/11` `@lighthouse/sdk` Vitest tests (local key gen & secret redaction, Foundry EIP-712 GasKey digest cross-check, builders/encoders, grant view formatting, Part 01/02 regressions).
+  - Live Atlantic (`BLOCKED` / `NOT RUN`): `DeployPart03.s.sol` broadcast and live sponsored/agent tx not run (missing independent funded `DEPLOYER_PRIVATE_KEY` / `.env`; assigned A/B/C accounts untouched).
+- **Public receipt links and evidence paths:**
+  - None yet (`BLOCKED` on independent Atlantic deployer key). Local deploy script: `contracts/script/DeployPart03.s.sol`.
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS`): Unified GasKey registry, passkey-authorized create/update/revoke, scoped `executeWithGasKey` via `msg.sender`, controlled `MockUSDC`/`DemoSwap` adapters, independent sponsor consent separation, Account A vs Account B local isolation, SDK helpers, and full local unit/security/fuzz/regression tests pass.
+  - Unmet (`BLOCKED`): Live Atlantic deployment (pending independent funded deployer key); native `willPay` sponsorship policy deferred to Part 04.
+- **Security limitations:**
+  - Requested gas fields (`requestedGasBudget`, `requestedMaxGasPerTx`, `requestedTxQuota`) remain provisional until `LighthouseSponsor` / `willPay` is implemented in Part 04 and the sponsor independently calls `approveSponsorship`.
+  - MVP enforces cumulative lifetime asset limits (no daily reset) and one active grant per `(wallet, agent)`.
+- **Suggested commit:** `feat: add unified agent GasKeys and scoped wallet execution`
 
 ## Assigned quota ledger (no live calls yet)
 - A/B/C starting quotas: UNKNOWN (read-only verification pending; credentials not yet provisioned).

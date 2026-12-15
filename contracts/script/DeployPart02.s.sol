@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {WebAuthnVerifier} from "../src/WebAuthnVerifier.sol";
+import {LighthouseGasKeyRegistry} from "../src/LighthouseGasKeyRegistry.sol";
 import {LighthouseWalletFactory} from "../src/LighthouseWalletFactory.sol";
 
 interface VmDeploy {
@@ -10,7 +11,7 @@ interface VmDeploy {
     function stopBroadcast() external;
 }
 
-/// @notice Deployment script for Part 02 (WebAuthnVerifier + LighthouseWalletFactory).
+/// @notice Deployment script for Part 02 core contracts (with GasKeyRegistry dependency).
 /// @dev Only execute with an independently funded, explicitly authorized non-assigned DEPLOYER_PRIVATE_KEY.
 ///      Never pass assigned challenge A/B/C keys here.
 contract DeployPart02Script {
@@ -18,13 +19,19 @@ contract DeployPart02Script {
 
     function run()
         external
-        returns (WebAuthnVerifier verifier, LighthouseWalletFactory factory, address implementation)
+        returns (
+            WebAuthnVerifier verifier,
+            LighthouseGasKeyRegistry registry,
+            LighthouseWalletFactory factory,
+            address implementation
+        )
     {
         uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         vm.startBroadcast(deployerKey);
 
         verifier = new WebAuthnVerifier();
-        factory = new LighthouseWalletFactory(address(verifier));
+        registry = new LighthouseGasKeyRegistry();
+        factory = new LighthouseWalletFactory(address(verifier), address(registry));
         implementation = factory.implementation();
 
         vm.stopBroadcast();

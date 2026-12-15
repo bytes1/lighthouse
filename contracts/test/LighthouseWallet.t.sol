@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {WebAuthnVerifier} from "../src/WebAuthnVerifier.sol";
+import {LighthouseGasKeyRegistry} from "../src/LighthouseGasKeyRegistry.sol";
 import {LighthouseWallet} from "../src/LighthouseWallet.sol";
 import {LighthouseWalletFactory} from "../src/LighthouseWalletFactory.sol";
 import {WebAuthnAssertion} from "../src/interfaces/IWebAuthnVerifier.sol";
@@ -84,6 +85,7 @@ contract ReentrantAttacker {
 
 contract LighthouseWalletTest {
     WebAuthnVerifier internal verifier;
+    LighthouseGasKeyRegistry internal registry;
     LighthouseWalletFactory internal factory;
     LighthouseWallet internal wallet;
     MockERC20 internal token;
@@ -114,7 +116,8 @@ contract LighthouseWalletTest {
         VmAddress.vm.chainId(688689);
 
         verifier = new WebAuthnVerifier();
-        factory = new LighthouseWalletFactory(address(verifier));
+        registry = new LighthouseGasKeyRegistry();
+        factory = new LighthouseWalletFactory(address(verifier), address(registry));
 
         (uint256 x, uint256 y) = VmAddress.vm.publicKeyP256(OWNER_PK);
         ownerQx = bytes32(x);
