@@ -8,7 +8,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 02 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 32/32 (`LOCAL PASS`, incl. 5 fuzz suites), SDK 7/7 (`LOCAL PASS`), `scripts/webauthn-harness/` (`LOCAL PASS` syntax check); live Atlantic deploy & browser passkey tx `BLOCKED` |
 | 03 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 42/42 (`LOCAL PASS`, incl. 10 new GasKey tests & 2 fuzz suites), SDK 11/11 (`LOCAL PASS`, incl. 4 GasKey tests); live Atlantic deploy `BLOCKED` |
 | 04 | BLOCKED (LOCAL PASS; LIVE ACTIVATION BLOCKED) | `LighthouseSponsor.sol`, Forge 50/50 (`LOCAL PASS`, incl. 8 sponsor/5A/5B/5C/fuzz tests), SDK 11/11 (`LOCAL PASS`), `evidence/part04-local-boundary-report.json` (`SIMULATED`); live Atlantic deploy & activation `BLOCKED` |
-| 05 | NOT RUN | Native SDK |
+| 05 | BLOCKED (LOCAL PASS + READ-ONLY CLI ATLANTIC CONFIRMED; LIVE 0x53 TX BLOCKED) | `@lighthouse/sdk` 29/29 Vitest (`LOCAL PASS`), `tsc` build clean, Foundry 50/50 regression (`LOCAL PASS`), `gaskey:decode` (`LOCAL PASS`), `gaskey:pool-monitor` (`ATLANTIC CONFIRMED` read-only at block `34710481`); live `0x53` submission & assigned A/B/C execution `BLOCKED` |
 | 06 | NOT RUN | Mandatory 5A/5B, B control; optional 5C |
 | 07 | NOT RUN | Database-free frontend |
 | 08 | NOT RUN | Owner experience |
@@ -133,3 +133,29 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 - Concurrency micro-pool: UNKNOWN.
 - Approved final live plan / hashes / remaining quotas: NOT RUN.
 - 5A / 5B / B control: NOT RUN. 5C bonus: NOT RUN.
+
+### Part 05 Record
+- **Part / date / status:** Part 05 / 2026-12-15 / `BLOCKED` (`LOCAL PASS` + read-only `gaskey:pool-monitor` `ATLANTIC CONFIRMED`; live `0x53` broadcast & assigned A/B/C execution `BLOCKED`)
+- **Changed files:**
+  - SDK source & docs: `packages/sdk/src/{sponsoredTx.ts,rpcTransport.ts,sponsor.ts,preflight.ts,feeAttribution.ts,client.ts,evidence.ts,index.ts}`, `packages/sdk/README.md`
+  - SDK tests: `packages/sdk/test/{nativeAdapter.test.ts,preflightAndClient.test.ts,feeAttributionAndEvidence.test.ts}`
+  - Developer CLI & root scripts: `scripts/gaskey-cli.mjs`, `package.json`
+  - Ledger & security docs: `Docs/{SECURITY.md,DEPLOYMENTS.md,HANDOFF.md,PROGRESS.md}`
+- **Commands and actual results:**
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm build:sdk }; if ($LASTEXITCODE -eq 0) { pnpm test }` (`BypassSandbox: true`) -> exit 0 (`tsc --noEmit` & `tsc` clean; `29/29` Vitest tests passed across `6` test files: `passkeyWallet` 4, `sponsoredTx` 3, `gasKey` 4, `nativeAdapter` 6, `preflightAndClient` 6, `feeAttributionAndEvidence` 6).
+  - `pnpm gaskey:decode --raw 0x53... --json` (`BypassSandbox: true`) -> exit 0 (`LOCAL PASS`, decoded EIP vector `0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe`, recovered sender `0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A`, EOA payer `0x1563915e194D8CfBA1943570603F7606A3115508`).
+  - `pnpm gaskey:pool-monitor --json` (`BypassSandbox: true`) -> exit 0 (`ATLANTIC CONFIRMED` read-only live RPC at chainId `688689`, block `34710481`).
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` (`BypassSandbox: true`) -> exit 0 (`50/50` contract regression tests passed, `0` failed, `0` skipped).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS`): 18 new Part 05 SDK Vitest tests (`nativeAdapter`, `preflightAndClient`, `feeAttributionAndEvidence` synthetic fixtures) + 11 existing SDK regression tests (`29/29`) + `gaskey:decode` CLI + 50/50 Foundry contract regression tests.
+  - Live read-only (`ATLANTIC CONFIRMED`): `gaskey:pool-monitor --json` against `https://atlantic.dplabs-internal.com`.
+  - Live broadcast (`BLOCKED` / `NOT RUN`): live `0x53` transaction submission and `inspect`/`preflight`/`diagnose` against live deployed Lighthouse contracts (awaiting independent funded deployer/sender keys, custom sponsor activation or approved Part 06 assigned A/B/C execution).
+- **Public receipt links and evidence paths:**
+  - None broadcast (`BLOCKED`; 0 assigned A/B/C quota consumed). Synthetic fixture suite & schemas prepared in `packages/sdk/src/evidence.ts` and `packages/sdk/test/feeAttributionAndEvidence.test.ts`.
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS` / read-only `ATLANTIC CONFIRMED`): Full `@lighthouse/sdk` native `0x53` signing/decoding, single-send RPC submission & bounded receipt polling, `LighthouseClient`/`GasKeyClient` with `READ_ONLY`/`SPONSORED`/`BOUNDARY_TEST`, comprehensive preflight guard, conservative fee attribution & settlement reconciliation engine, 5A/5B/5C evidence schemas, 5 read-only CLI commands, private key redaction, SDK docs, Part 06 runbook & env/schema prep, and passing SDK + Foundry suites.
+  - Unmet (`BLOCKED`): Live Atlantic `0x53` smoke tx and Part 06 assigned A/B/C boundary verification.
+- **Security limitations:**
+  - Advisory preflight (`SENDER_PAYMENT_RISK`) cannot guarantee zero sender fee exposure on-chain; `LighthouseClient` enforces explicit authorization + fallback risk acknowledgement rather than claiming deterministic exemption.
+  - Receipt `0x53` absence of `payer` and absence of post-op refund callbacks mean fee attribution requires independent before/after sender & vault deltas or protocol settlement records (`INCONCLUSIVE` otherwise), and unused reserved gas stays debited against conservative policy budgets.
+- **Suggested commit:** `feat: add native Pharos Lighthouse SDK and transaction diagnostics`

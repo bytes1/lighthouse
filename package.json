@@ -9,10 +9,16 @@
   "scripts": {
     "verify:network": "node scripts/verify-network.mjs",
     "harness:webauthn": "node scripts/webauthn-harness/server.mjs",
+    "build:sdk": "pnpm --filter @lighthouse/sdk build",
     "test:sdk": "pnpm --filter @lighthouse/sdk test",
     "typecheck": "pnpm --filter @lighthouse/sdk typecheck",
     "test": "pnpm test:sdk",
-    "test:contracts": "wsl --cd \"d:\\Light House\\contracts\" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv"
+    "test:contracts": "wsl --cd \"d:\\Light House\\contracts\" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv",
+    "gaskey:inspect": "node scripts/gaskey-cli.mjs inspect",
+    "gaskey:preflight": "node scripts/gaskey-cli.mjs preflight",
+    "gaskey:decode": "node scripts/gaskey-cli.mjs decode",
+    "gaskey:diagnose": "node scripts/gaskey-cli.mjs diagnose",
+    "gaskey:pool-monitor": "node scripts/gaskey-cli.mjs pool-monitor"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "5.6.1"

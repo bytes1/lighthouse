@@ -129,6 +129,28 @@ Part 04 native sponsorship policy (`LighthouseSponsor.sol`, `DeployPart04.s.sol`
 - **Next phase / files to read:**
   - Part 05 (`docs/prompts/05-sdk.md`), `packages/sdk/src/{network.ts,sponsoredTx.ts,passkeyWallet.ts,gasKey.ts}`, `contracts/src/LighthouseSponsor.sol`, `evidence/part04-local-boundary-report.json`.
 
+### Part 05 — Decision Record (2026-12-15)
+- **Verified architecture & SDK API surface:**
+  - `packages/sdk/src/sponsoredTx.ts` extends Part 01 serialization/digest helpers with closure-scoped `LocalSecp256k1Signer` (`toJSON` & `util.inspect` redact keys), EIP-2 low-`s` normalization, `encodeContractPayerData`, `signEoaPayerAuthorization`, `buildSponsoredTransactionRequest`, `signSponsoredTransaction`, and `inspectSignedSponsoredTransaction`.
+  - `packages/sdk/src/rpcTransport.ts` implements `createHttpJsonRpcTransport`, single-send `submitRawSponsoredTransaction` (`BROADCASTED` / `RPC_REJECTED` / `AMBIGUOUS_SUBMISSION` — never blind-retries), and bounded `pollTransactionReceipt` checking `eth_getTransactionByHash` + sender nonce advancement (`REPLACED_OR_DROPPED`).
+  - `packages/sdk/src/sponsor.ts` & `preflight.ts` support separate `LIGHTHOUSE` vs `OFFICIAL_CHALLENGE` sponsor paths (never assuming identical ABI or ERC-165), advisory `runPreflightGuard` returning explicit `PreflightErrorCode`s (`WRONG_CHAIN`, `NONCE_MISMATCH`, `GASKEY_NOT_FOUND`, `GASKEY_REVOKED`, `GASKEY_EXPIRED`, `SPONSOR_APPROVAL_PENDING`, `SPONSOR_NOT_ACTIVE`, `ASSET_LIMIT_EXCEEDED`, `GAS_BUDGET_EXCEEDED`, `TRANSACTION_QUOTA_EXCEEDED`, `GAS_LIMIT_EXCEEDED`, `UNAUTHORIZED_TARGET`, `UNAUTHORIZED_ENTRYPOINT`, `IDENTITY_MISMATCH`, `SPONSORSHIP_UNCONFIRMED`, `SENDER_PAYMENT_RISK`). Preflight explicitly sets `provesNativeSponsorship = false`.
+  - `packages/sdk/src/feeAttribution.ts` distinguishes `SPONSORED_SUCCESS`, `SPONSORED_REVERTED_OP`, `SENDER_PAID_FALLBACK`, `DIRECT_SELF_PAID_WILLPAY`, `POLICY_REJECTED`, `RPC_REJECTED`, `AMBIGUOUS_SUBMISSION`, and `INCONCLUSIVE` (forced whenever sender delta is missing or same-block multi-tx ambiguity exists — vault balance alone is insufficient).
+  - `packages/sdk/src/client.ts` exposes `LighthouseClient` (`GasKeyClient` alias) with `READ_ONLY` (default), `SPONSORED`, and `BOUNDARY_TEST` safe submission guards; never silently falls back to non-`0x53` txs.
+  - `packages/sdk/src/evidence.ts` provides Challenge `5A`/`5B`/`5C` builders, `(blockNumber, transactionIndex)` receipt sorting, and `serializeEvidenceReport` private-key redaction.
+  - `scripts/gaskey-cli.mjs` + root `package.json` scripts (`gaskey:{decode,pool-monitor,inspect,preflight,diagnose}`) run strictly read-only diagnostics with `--json` and human output.
+- **Discovery made while aligning `preflight.ts` to `gasKey.ts`:**
+  - `LighthouseGasKeyRegistry.getGrant(grantId)` returns all scope fields inline (`allowedOpsMask`, `allowedToken`, `allowedOutputToken`, `allowedAdapter`, `allowedRecipient`, `maxAssetSpend`, `maxSpendPerTx`), eliminating redundant per-field allowlist RPC calls; `buildAgentErc20TransferOperation` takes `tokenIn`/`amountIn` and `buildAgentApprovedSwapOperation` takes `walletAddress`/`tokenIn`/`tokenOut`/`adapter`/`amountIn`/`minAmountOut`.
+- **Commands that worked (without secrets):**
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm build:sdk }; if ($LASTEXITCODE -eq 0) { pnpm test }` (`BypassSandbox: true`) -> exit 0, `29/29` Vitest tests across `6` test files passed.
+  - `pnpm gaskey:decode --raw 0x53... --json` (`BypassSandbox: true`) -> exit 0 (`LOCAL PASS`).
+  - `pnpm gaskey:pool-monitor --json` (`BypassSandbox: true`) -> exit 0 (`ATLANTIC CONFIRMED` read-only at block `34710481`).
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` (`BypassSandbox: true`) -> exit 0 (`50/50` Foundry tests passed).
+- **Part 06 readiness & remaining blockers:**
+  - Exact Part 06 env vars, activation prerequisites, CLI commands, and evidence schemas are documented in `packages/sdk/README.md`.
+  - Live Atlantic deployment, custom sponsor activation (water-level `W` funding), and live assigned A/B/C execution remain `BLOCKED` pending Part 06 approval + credentials (0 assigned quota used).
+- **Next phase / files to read:**
+  - Part 06 (`docs/prompts/06-atlantic-verification.md`), `packages/sdk/README.md`, `Docs/CHALLENGE.md`, `Docs/SECURITY.md`, `Docs/DEPLOYMENTS.md`.
+
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.
 Source status: 5A/5B/5C verified against official Notion Section 5 (official UTC hour cutoff and organizer starter repo still require confirmation).

@@ -2,6 +2,7 @@ import {
   type Address,
   type Hex,
   concatHex,
+  encodeAbiParameters,
   fromRlp,
   getAddress,
   hexToBigInt,
@@ -12,6 +13,7 @@ import {
   size,
   toRlp
 } from "viem";
+import { privateKeyToAddress, sign } from "viem/accounts";
 
 export const TX_TYPE_SPONSORED = "0x53" as const;
 export const PAYER_AUTHORIZATION_MAGIC = "0x00" as const;
@@ -365,4 +367,242 @@ export async function recoverEoaPayer(
   const digest = computePayerDigest(input);
   const sigHex: Hex = `0x${raw.slice(0, 128)}${(yParityByte + 27).toString(16).padStart(2, "0")}`;
   return getAddress(await recoverAddress({ hash: digest, signature: sigHex }));
+}
+
+export interface LocalSecp256k1Signer {
+  readonly address: Address;
+  signDigest(digest: Hex): Promise<{ yParity: 0 | 1; r: bigint; s: bigint }>;
+  toJSON(): { address: Address };
+}
+
+function normalizeLowS(yParity: number, rHex: Hex, sHex: Hex): { yParity: 0 | 1; r: bigint; s: bigint } {
+  const r = hexToBigInt(rHex);
+  let s = hexToBigInt(sHex);
+  let normalizedParity = yParity & 1;
+
+  if (s > SECP256K1_HALF_N) {
+    s = SECP256K1_N - s;
+    normalizedParity = normalizedParity === 0 ? 1 : 0;
+  }
+
+  validateEcdsaSignature(normalizedParity, r, s, "secp256k1");
+  return {
+    yParity: normalizedParity as 0 | 1,
+    r,
+    s
+  };
+}
+
+/**
+ * Wraps a local secp256k1 private key without exposing it as an enumerable property
+ * or through JSON/inspect serialization.
+ */
+export function createLocalSecp256k1Signer(privateKey: Hex): LocalSecp256k1Signer {
+  if (!isHex(privateKey) || size(privateKey) !== 32) {
+    throw new Error("privateKey must be a 32-byte hex string");
+  }
+  const key = privateKey;
+  const address = getAddress(privateKeyToAddress(key));
+
+  const signer: LocalSecp256k1Signer = {
+    address,
+    async signDigest(digest: Hex) {
+      if (!isHex(digest) || size(digest) !== 32) {
+        throw new Error("digest must be a 32-byte hex string");
+      }
+      const sig = await sign({ hash: digest, privateKey: key });
+      const parity =
+        typeof sig.yParity === "number"
+          ? sig.yParity
+          : sig.v !== undefined
+            ? Number(sig.v - 27n)
+            : 0;
+      return normalizeLowS(parity, sig.r, sig.s);
+    },
+    toJSON() {
+      return { address };
+    }
+  };
+
+  Object.defineProperty(signer, Symbol.for("nodejs.util.inspect.custom"), {
+    value: () => `LocalSecp256k1Signer(${address})`,
+    enumerable: false
+  });
+
+  return signer;
+}
+
+export interface ContractPayerDataOptions {
+  raw?: Hex;
+  claimedSender?: Address;
+  grantId?: Hex;
+}
+
+/**
+ * Encodes contract sponsor `payerData`. LighthouseSponsor treats `payerData`
+ * as untrusted metadata and derives identity from authenticated `ctx.sender`.
+ */
+export function encodeContractPayerData(options?: ContractPayerDataOptions | Hex): Hex {
+  if (!options) {
+    return "0x";
+  }
+  if (typeof options === "string") {
+    if (!isHex(options)) {
+      throw new Error("payerData must be valid hex");
+    }
+    return options;
+  }
+  if (options.raw !== undefined) {
+    if (!isHex(options.raw)) {
+      throw new Error("payerData.raw must be valid hex");
+    }
+    return options.raw;
+  }
+  if (options.claimedSender !== undefined || options.grantId !== undefined) {
+    const sender = options.claimedSender ? normalizeAddress(options.claimedSender, "claimedSender", true) : ZERO_ADDRESS;
+    const grantId = (options.grantId ?? `0x${"00".repeat(32)}`) as Hex;
+    if (!isHex(grantId) || size(grantId) !== 32) {
+      throw new Error("grantId must be 32 bytes");
+    }
+    return encodeAbiParameters(
+      [{ type: "address" }, { type: "bytes32" }],
+      [sender, grantId]
+    );
+  }
+  return "0x";
+}
+
+export async function signEoaPayerAuthorization(
+  payerSigner: LocalSecp256k1Signer,
+  input: EoaPayerDigestInput
+): Promise<Hex> {
+  const digest = computePayerDigest(input);
+  const { yParity, r, s } = await payerSigner.signDigest(digest);
+  const yParityHex = (yParity === 0 ? "0x00" : "0x01") as Hex;
+  return concatHex([
+    `0x${pad32Hex(r)}` as Hex,
+    `0x${pad32Hex(s)}` as Hex,
+    yParityHex
+  ]);
+}
+
+export interface BuildSponsoredTxParams {
+  chainId: bigint;
+  nonce: bigint;
+  maxPriorityFeePerGas: bigint;
+  maxFeePerGas: bigint;
+  gasLimit: bigint;
+  to: Address | null;
+  value?: bigint;
+  data?: Hex;
+  accessList?: AccessListEntry[];
+  payer: Address;
+  payerData?: Hex;
+}
+
+export function buildSponsoredTransactionRequest(params: BuildSponsoredTxParams): SponsoredTxRequest {
+  const tx: SponsoredTxRequest = {
+    chainId: params.chainId,
+    nonce: params.nonce,
+    maxPriorityFeePerGas: params.maxPriorityFeePerGas,
+    maxFeePerGas: params.maxFeePerGas,
+    gasLimit: params.gasLimit,
+    to: params.to === null ? null : normalizeAddress(params.to, "to", false),
+    value: params.value ?? 0n,
+    data: params.data ?? "0x",
+    accessList: params.accessList ?? [],
+    payer: normalizeAddress(params.payer, "payer", false),
+    payerData: params.payerData ?? "0x"
+  };
+  validateSponsoredTxFields(tx);
+  return tx;
+}
+
+export interface SignedSponsoredTxBundle {
+  tx: SignedSponsoredTx;
+  rawTx: Hex;
+  txHash: Hex;
+  senderDigest: Hex;
+  sender: Address;
+}
+
+export async function signSponsoredTransaction(
+  request: SponsoredTxRequest,
+  senderSigner: LocalSecp256k1Signer
+): Promise<SignedSponsoredTxBundle> {
+  validateSponsoredTxFields(request);
+  const senderDigest = computeSenderDigest(request);
+  const sig = await senderSigner.signDigest(senderDigest);
+  const signedTx: SignedSponsoredTx = {
+    ...request,
+    yParity: sig.yParity,
+    r: sig.r,
+    s: sig.s
+  };
+  const rawTx = serializeSponsoredTransaction(signedTx);
+  const txHash = hashSponsoredTransaction(rawTx);
+  const recovered = await recoverSponsoredSender(signedTx);
+  if (recovered.toLowerCase() !== senderSigner.address.toLowerCase()) {
+    throw new Error("Recovered sender does not match local signer address");
+  }
+  return {
+    tx: signedTx,
+    rawTx,
+    txHash,
+    senderDigest,
+    sender: recovered
+  };
+}
+
+export interface DecodedSponsoredTxInspection {
+  tx: SignedSponsoredTx;
+  txHash: Hex;
+  senderDigest: Hex;
+  sender: Address;
+  payerDataKind: "EMPTY" | "EOA_SIG_65B" | "CONTRACT_DATA";
+  recoveredEoaPayer?: Address;
+  maxWorstCaseFeeWei: bigint;
+}
+
+export async function inspectSignedSponsoredTransaction(
+  rawTx: Hex
+): Promise<DecodedSponsoredTxInspection> {
+  const tx = decodeSponsoredTransaction(rawTx);
+  const txHash = keccak256(rawTx);
+  const senderDigest = computeSenderDigest(tx);
+  const sender = await recoverSponsoredSender(tx);
+
+  let payerDataKind: DecodedSponsoredTxInspection["payerDataKind"] = "CONTRACT_DATA";
+  let recoveredEoaPayer: Address | undefined;
+
+  if (size(tx.payerData) === 0) {
+    payerDataKind = "EMPTY";
+  } else if (size(tx.payerData) === 65) {
+    try {
+      recoveredEoaPayer = await recoverEoaPayer(
+        {
+          chainId: tx.chainId,
+          sender,
+          nonce: tx.nonce,
+          maxPriorityFeePerGas: tx.maxPriorityFeePerGas,
+          maxFeePerGas: tx.maxFeePerGas,
+          gasLimit: tx.gasLimit
+        },
+        tx.payerData
+      );
+      payerDataKind = "EOA_SIG_65B";
+    } catch {
+      payerDataKind = "CONTRACT_DATA";
+    }
+  }
+
+  return {
+    tx,
+    txHash,
+    senderDigest,
+    sender,
+    payerDataKind,
+    recoveredEoaPayer,
+    maxWorstCaseFeeWei: tx.gasLimit * tx.maxFeePerGas
+  };
 }
