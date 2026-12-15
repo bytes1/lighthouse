@@ -1,7 +1,7 @@
 # Cross-agent handoff
 
 ## Current state
-Part 01 initialization and protocol feasibility verification completed with `LOCAL PASS` + read-only `ATLANTIC CONFIRMED`, while live `0x53` transaction broadcast, live custom sponsor activation, and organizer starter/account retrieval remain `BLOCKED` pending an independently funded non-assigned account and challenge registration. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
+Part 02 P-256 passkey smart wallet, strict WebAuthn verifier, CREATE2 factory, SDK passkey helpers, and local secure-context browser WebAuthn harness are implemented and verified locally (`LOCAL PASS`: Foundry `32/32`, SDK `7/7`, harness `node --check` exit `0`). Live Atlantic contract deployment and live browser passkey transaction remain `BLOCKED` (no `.env` / independently funded non-assigned deployer key), alongside Part 01 live `0x53` broadcast and custom sponsor activation blockers. Assigned A/B/C quotas and concurrency micro-pool remain completely untouched (`0` usage).
 
 ## Binding decisions
 - P-256 master passkey; one secp256k1 agent GasKey with independently enforced asset and sponsorship permissions.
@@ -49,6 +49,32 @@ Part 01 initialization and protocol feasibility verification completed with `LOC
   - `scripts/verify-network.mjs`
 - **Next phase / files to read:**
   - Part 02 (`docs/prompts/02-passkey-wallet.md`), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `evidence/part01-network-probe.json`. Note: P-256 precompile `0x100` is `ATLANTIC CONFIRMED` (`39,911` estimated gas), so Part 02 can build directly on `0x100`; live Part 02 Atlantic deployment remains gated on an independently funded non-assigned deployer/relayer key.
+
+### Part 02 — Decision Record (2026-12-15)
+- **Verified decisions and design choices:**
+  - Reused `@openzeppelin/contracts@5.6.1` (`P256.verifyNative`, `Base64.encodeURL`, `Clones`, `ReentrancyGuard`, `SafeERC20`) via `contracts/foundry.toml` remapping (`allow_paths = ["../node_modules"]`). Bytecode targets `evm_version = "shanghai"` / `solc = "0.8.27"`, while local Foundry tests run with `--hardfork osaka` so revm executes the EIP-7951 `0x100` precompile natively.
+  - `WebAuthnVerifier.sol` performs single-pass strict RFC 8259 JSON parsing on `clientDataJSON`, rejects duplicate critical keys (`type`, `challenge`, `origin`, `crossOrigin`), rejects `\uXXXX` or any escapes in top-level keys and critical values, rejects `crossOrigin: true`, enforces exact `type == "webauthn.get"`, canonical unpadded base64url `challenge`, exact `allowedOrigin`, exact `rpIdHash`, `UP` (`0x01`) + `UV` (`0x04`) flags, `BE/BS` consistency, and calls `P256.verifyNative` (low-`s` enforced, no unsafe fallback).
+  - `LighthouseWallet.sol` uses EIP-1167 minimal proxy clones deployed by `LighthouseWalletFactory.sol` with atomic `initialize(...)` locked to `msg.sender == factory`, constructor-locked implementation (`_initialized = true`), EIP-712 `OwnerOperation` digest bound to `block.chainid`, `address(this)`, `kind`, `target`, `recipient`, `value`, `keccak256(data)`, `nonce`, `deadline`, and `allowedRelayer`, `nonReentrant` execution, self-call block (`target != address(this)`), zero relayer privilege, and no `delegatecall` or mutable ownership.
+  - `@lighthouse/sdk` (`packages/sdk/src/passkeyWallet.ts`) adds CREATE2 prediction (byte-for-byte cross-verified against Foundry deployed wallet `0x46201797d90673eB3D5029770A6542B70946763b`), EIP-712 operation builders/digests, 91-byte P-256 SPKI parser, and ASN.1 DER signature parser with low-`s` normalization.
+  - **Synthetic vs real browser distinction:** Foundry `vm.signP256` (`WebAuthnTestHelper.sol`) and Node `crypto` tests (`passkeyWallet.test.ts`) are synthetic local test fixtures. Real browser passkey verification (`navigator.credentials.create/get`) is provided by `scripts/webauthn-harness/{index.html,server.mjs}` (`http://localhost:8787`).
+- **Commands that worked (without secrets):**
+  - `pnpm add -D -w @openzeppelin/contracts@5.6.1` (`BypassSandbox: true`) -> exit 0.
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` (`BypassSandbox: true`) -> exit 0, `32/32` passed (`4/4` `PharosProtocolProbeTest` regression, `14/14` `WebAuthnVerifierTest` incl. `3` fuzz suites x `256` runs, `14/14` `LighthouseWalletTest` incl. `2` fuzz suites x `256` runs).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm --filter @lighthouse/sdk build }; if ($LASTEXITCODE -eq 0) { pnpm test }; if ($LASTEXITCODE -eq 0) { node --check scripts/webauthn-harness/server.mjs }` (`BypassSandbox: true`) -> exit 0 (`7/7` SDK Vitest tests passed).
+- **Commands that failed / precise error:**
+  - Initial `forge test` failed on OZ relative imports until `allow_paths = ["../node_modules"]` was added to `contracts/foundry.toml`.
+  - Initial `WebAuthnVerifier.sol` compilation hit `Stack too deep` in `_validateClientDataJson`; fixed by extracting `_parseObjectKeyAndColon` and `_parseAndValidateTopLevelPair` with `JsonExpectations` struct and `uint8 seenMask`.
+  - Initial `LighthouseWallet.t.sol` `expectRevert` tests failed because `constant RP_ID_HASH = sha256("localhost")` triggered a `STATICCALL` to precompile `0x02` before the target call; fixed by using the literal SHA-256 digest constant verified in `setUp()`.
+- **Remaining blockers and exact prerequisites:**
+  - Live Atlantic deployment of `WebAuthnVerifier` + `LighthouseWalletFactory` and live owner-passkey execution: `BLOCKED` pending an independently funded, explicitly authorized non-assigned `DEPLOYER_PRIVATE_KEY` (and relayer gas) in `.env`.
+  - Interactive browser passkey signing against a live deployed Atlantic `WebAuthnVerifier` / `LighthouseWallet`: `BLOCKED` on the live deployment above.
+- **Current deployment/evidence paths:**
+  - Contracts: `contracts/src/{WebAuthnVerifier.sol,LighthouseWallet.sol,LighthouseWalletFactory.sol}`, `contracts/src/interfaces/IWebAuthnVerifier.sol`, `contracts/script/DeployPart02.s.sol`
+  - Tests: `contracts/test/{WebAuthnVerifier.t.sol,LighthouseWallet.t.sol}`, `contracts/test/utils/{Vm.sol,WebAuthnTestHelper.sol}`
+  - SDK: `packages/sdk/src/passkeyWallet.ts`, `packages/sdk/test/passkeyWallet.test.ts`
+  - Harness: `scripts/webauthn-harness/{index.html,server.mjs}`
+- **Next phase / files to read:**
+  - Part 03 (`docs/prompts/03-unified-gaskey.md`), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`. Notice `LighthouseWallet.sol` intentionally omits agent GasKeys in Part 02; Part 03 adds `LighthouseGasKeyRegistry` and the scoped agent execution path.
 
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.

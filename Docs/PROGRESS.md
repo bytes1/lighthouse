@@ -1,11 +1,11 @@
 # Progress ledger
 
-Initial status: planning kit only; Part 01 completed with local tests passing and read-only Atlantic verification confirmed; live `0x53` broadcast and organizer starter/credentials remain blocked.
+Initial status: planning kit only; Part 01 and Part 02 local implementation and tests pass (`LOCAL PASS`), while live Atlantic deployment, live `0x53` broadcast, and organizer starter/credentials remain blocked.
 
 | Part | Status | Evidence / notes |
 |---|---|---|
 | 01 | BLOCKED (LOCAL PASS + READ-ONLY ATLANTIC CONFIRMED) | `evidence/part01-network-probe.json`, SDK 3/3 (`LOCAL PASS`), Forge 4/4 (`LOCAL PASS`), P-256 `0x100` & `SponsorRegistry` (`ATLANTIC CONFIRMED`); live `0x53` broadcast & custom sponsor activation `BLOCKED` |
-| 02 | NOT RUN | Passkey wallet |
+| 02 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 32/32 (`LOCAL PASS`, incl. 5 fuzz suites), SDK 7/7 (`LOCAL PASS`), `scripts/webauthn-harness/` (`LOCAL PASS` syntax check); live Atlantic deploy & browser passkey tx `BLOCKED` |
 | 03 | NOT RUN | Agent permissions |
 | 04 | NOT RUN | Sponsorship policy |
 | 05 | NOT RUN | Native SDK |
@@ -54,6 +54,33 @@ Initial status: planning kit only; Part 01 completed with local tests passing an
   - Direct `willPay` call (`msg.sender == sender`) and fallback behavior discrepancy between EIP (`invalid tx not included`) and Notion Section 2 (`rejected tx included on-chain may charge sender`) remain unverified on live Atlantic.
   - Custom sponsor live policy remains a conditional fallback until water level `W` and independent PHRS funding are confirmed.
 - **Suggested commit:** `chore: initialize Lighthouse and verify Pharos native capabilities`
+
+### Part 02 Record
+- **Part / date / status:** Part 02 / 2026-12-15 / `BLOCKED` (`LOCAL PASS`; live Atlantic deploy & live owner passkey tx `BLOCKED`)
+- **Changed files:**
+  - Workspace & config: `package.json`, `pnpm-lock.yaml`, `contracts/foundry.toml`
+  - Contracts & deploy script: `contracts/src/interfaces/IWebAuthnVerifier.sol`, `contracts/src/WebAuthnVerifier.sol`, `contracts/src/LighthouseWallet.sol`, `contracts/src/LighthouseWalletFactory.sol`, `contracts/script/DeployPart02.s.sol`
+  - Contract tests: `contracts/test/utils/Vm.sol`, `contracts/test/utils/WebAuthnTestHelper.sol`, `contracts/test/WebAuthnVerifier.t.sol`, `contracts/test/LighthouseWallet.t.sol`
+  - SDK: `packages/sdk/src/passkeyWallet.ts`, `packages/sdk/src/index.ts`, `packages/sdk/test/passkeyWallet.test.ts`
+  - Browser harness: `scripts/webauthn-harness/index.html`, `scripts/webauthn-harness/server.mjs`
+  - Ledger updates: `Docs/PROGRESS.md`, `Docs/HANDOFF.md`, `Docs/DEPLOYMENTS.md`
+- **Commands and actual results:**
+  - `pnpm add -D -w @openzeppelin/contracts@5.6.1` -> exit 0 (`@openzeppelin/contracts 5.6.1` installed).
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv` -> exit 0 (`32/32` tests passed, `0` failed, `0` skipped).
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm --filter @lighthouse/sdk build }; if ($LASTEXITCODE -eq 0) { pnpm test }; if ($LASTEXITCODE -eq 0) { node --check scripts/webauthn-harness/server.mjs }` -> exit 0 (`7/7` Vitest tests passed, TypeScript build clean, harness JS syntax valid).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS`): `4/4` `PharosProtocolProbeTest` (Part 01 regression); `14/14` `WebAuthnVerifierTest` (valid standard & extended JSON, wrong challenge/padded base64/type/origin/spoofed origin/rpIdHash, missing UP/UV, invalid BE/BS, truncated authData, malformed/duplicate/`crossOrigin:true`/escaped-key JSON, high-`s`/corrupted/zero sig, off-curve key, `3` fuzz suites x `256` runs); `14/14` `LighthouseWalletTest` (CREATE2 prediction, identity salt binding, duplicate/takeover/init protection, native/standard ERC20/non-standard ERC20/contract call via unprivileged relayer, wrong chain/wallet/nonce/expiry, relayer tampering, self-call, reentrancy, `2` fuzz suites x `256` runs); `7/7` `@lighthouse/sdk` Vitest tests (exact Foundry CREATE2 address cross-check, EIP-712 digest binding, SPKI & DER low-`s` parsing, Part 01 `0x53` regression).
+  - Live Atlantic / interactive browser (`BLOCKED` / `NOT RUN`): `DeployPart02.s.sol` broadcast and live Atlantic owner-passkey tx not run (missing independent funded `DEPLOYER_PRIVATE_KEY` / `.env`; assigned A/B/C accounts untouched).
+- **Public receipt links and evidence paths:**
+  - None yet (`BLOCKED` on independent Atlantic deployer key). Local deploy script: `contracts/script/DeployPart02.s.sol`; browser harness: `scripts/webauthn-harness/index.html`.
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS`): `WebAuthnVerifier`, `LighthouseWallet`, `LighthouseWalletFactory`, SDK helpers, secure-context browser harness, and comprehensive local unit/security/fuzz/regression tests all pass.
+  - Unmet (`BLOCKED`): Live Atlantic deployment and live real-browser WebAuthn owner operation receipt.
+- **Security limitations:**
+  - No wallet recovery or key rotation in MVP (matches scope; warn users in UI/docs).
+  - Local `vm.signP256` and Node `crypto` fixtures are synthetic P-256 tests, not real hardware/browser authenticator ceremonies (browser harness provided for interactive testing).
+  - `LighthouseWallet` is intentionally single-owner passkey only in Part 02; scoped agent GasKeys (`executeWithGasKey`) are deferred to Part 03.
+- **Suggested commit:** `feat: implement P-256 passkey smart wallet and factory`
 
 ## Assigned quota ledger (no live calls yet)
 - A/B/C starting quotas: UNKNOWN (read-only verification pending; credentials not yet provisioned).

@@ -6,3 +6,5 @@ solc = "0.8.27"
 evm_version = "shanghai"
 optimizer = true
 optimizer_runs = 200
+allow_paths = ["../node_modules"]
+remappings = ["@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/"]

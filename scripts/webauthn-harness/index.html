@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lighthouse — Part 02 WebAuthn Passkey Harness</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #111; }
+      .banner { background: #eef6ff; border: 1px solid #93c5fd; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; }
+      .warn { background: #fef3c7; border: 1px solid #f59e0b; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; display: none; }
+      fieldset { border: 1px solid #d1d5db; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+      label { display: block; font-weight: 600; margin-top: 0.5rem; }
+      input, textarea { width: 100%; font-family: monospace; font-size: 0.88rem; padding: 0.45rem; box-sizing: border-box; margin-top: 0.25rem; }
+      button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600; }
+      pre { background: #f3f4f6; padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Lighthouse Part 02 — Browser WebAuthn Harness</h1>
+    <div class="banner">
+      <strong>Real Browser Passkey Verification:</strong> This harness uses
+      <code>navigator.credentials.create()</code> and <code>navigator.credentials.get()</code> in a
+      secure browser context (<code>http://localhost:8787</code> or HTTPS). Local Foundry
+      <code>vm.signP256</code> and Node <code>crypto</code> tests are synthetic fixtures and are NOT
+      browser passkeys.
+    </div>
+    <div id="insecureWarn" class="warn">
+      Warning: <code>window.isSecureContext</code> is false. Open via <code>http://localhost:8787</code>
+      or HTTPS for WebAuthn to work.
+    </div>
+
+    <fieldset>
+      <legend>1. Register ES256 (P-256) Passkey</legend>
+      <button id="btnRegister" type="button">Register Passkey (UV Required)</button>
+      <pre id="regOutput">Not registered yet.</pre>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Sign 32-Byte Operation Digest</legend>
+      <label for="challengeInput">Challenge / Operation Digest (bytes32 hex):</label>
+      <input
+        id="challengeInput"
+        value="0x1111111111111111111111111111111111111111111111111111111111111111"
+      />
+      <label for="verifierInput">Optional WebAuthnVerifier Address (for cast call output):</label>
+      <input id="verifierInput" value="0x0000000000000000000000000000000000000000" />
+      <button id="btnSign" type="button" disabled>Sign Digest with Passkey</button>
+      <pre id="signOutput">Register a passkey first.</pre>
+    </fieldset>
+
+    <script>
+      const P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+      const P256_HALF_N = P256_N / 2n;
+      const P256_SPKI_PREFIX = "3059301306072a8648ce3d020106082a8648ce3d030107034200";
+
+      let credentialId = null;
+      let ownerQx = null;
+      let ownerQy = null;
+      let rpIdHashHex = null;
+
+      if (!window.isSecureContext) {
+        document.getElementById("insecureWarn").style.display = "block";
+      }
+
+      const toHex = (buf) =>
+        "0x" + Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+
+      const fromHex = (hex) => {
+        const clean = hex.replace(/^0x/, "");
+        if (clean.length % 2 !== 0) throw new Error("Invalid hex length");
+        const out = new Uint8Array(clean.length / 2);
+        for (let i = 0; i < out.length; i++) {
+          out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+      };
+
+      const sha256Hex = async (text) => {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return toHex(digest);
+      };
+
+      function parseSpki(spkiBuffer) {
+        const bytes = new Uint8Array(spkiBuffer);
+        if (bytes.length !== 91) throw new Error("Expected 91-byte P-256 SPKI key");
+        const prefix = toHex(bytes.slice(0, 26)).slice(2);
+        if (prefix !== P256_SPKI_PREFIX || bytes[26] !== 0x04) {
+          throw new Error("Unsupported SPKI format (expected uncompressed P-256)");
+        }
+        return {
+          qx: toHex(bytes.slice(27, 59)),
+          qy: toHex(bytes.slice(59, 91))
+        };
+      }
+
+      function readDerInt(bytes, offset) {
+        if (bytes[offset] !== 0x02) throw new Error("Invalid DER INTEGER tag");
+        const len = bytes[offset + 1];
+        let slice = bytes.slice(offset + 2, offset + 2 + len);
+        if (slice[0] === 0x00) slice = slice.slice(1);
+        return { value: BigInt(toHex(slice)), nextOffset: offset + 2 + len };
+      }
+
+      function parseDerSigLowS(derBuf) {
+        const bytes = new Uint8Array(derBuf);
+        if (bytes[0] !== 0x30) throw new Error("Invalid DER SEQUENCE");
+        const rPart = readDerInt(bytes, 2);
+        const sPart = readDerInt(bytes, rPart.nextOffset);
+        const lowS = sPart.value > P256_HALF_N ? P256_N - sPart.value : sPart.value;
+        return {
+          r: "0x" + rPart.value.toString(16).padStart(64, "0"),
+          s: "0x" + lowS.toString(16).padStart(64, "0")
+        };
+      }
+
+      document.getElementById("btnRegister").addEventListener("click", async () => {
+        try {
+          const userId = crypto.getRandomValues(new Uint8Array(16));
+          const challenge = crypto.getRandomValues(new Uint8Array(32));
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              rp: { name: "Lighthouse Wallet Harness", id: location.hostname },
+              user: { id: userId, name: "owner@lighthouse.local", displayName: "Lighthouse Owner" },
+              challenge,
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+              authenticatorSelection: {
+                residentKey: "preferred",
+                userVerification: "required"
+              },
+              timeout: 60000
+            }
+          });
+          const spki = cred.response.getPublicKey();
+          if (!spki) throw new Error("Browser did not return SPKI public key");
+          const parsed = parseSpki(spki);
+          credentialId = new Uint8Array(cred.rawId);
+          ownerQx = parsed.qx;
+          ownerQy = parsed.qy;
+          rpIdHashHex = await sha256Hex(location.hostname);
+
+          document.getElementById("regOutput").textContent = JSON.stringify(
+            {
+              credentialIdHex: toHex(credentialId),
+              ownerPubKeyX: ownerQx,
+              ownerPubKeyY: ownerQy,
+              rpId: location.hostname,
+              rpIdHash: rpIdHashHex,
+              allowedOrigin: location.origin
+            },
+            null,
+            2
+          );
+          document.getElementById("btnSign").disabled = false;
+        } catch (err) {
+          document.getElementById("regOutput").textContent = "Registration failed: " + err.message;
+        }
+      });
+
+      document.getElementById("btnSign").addEventListener("click", async () => {
+        try {
+          const challengeHex = document.getElementById("challengeInput").value.trim();
+          const challengeBytes = fromHex(challengeHex);
+          if (challengeBytes.length !== 32) throw new Error("Challenge must be 32 bytes");
+
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge: challengeBytes,
+              rpId: location.hostname,
+              allowCredentials: [{ type: "public-key", id: credentialId }],
+              userVerification: "required",
+              timeout: 60000
+            }
+          });
+
+          const authDataHex = toHex(assertion.response.authenticatorData);
+          const clientDataJSON = new TextDecoder().decode(assertion.response.clientDataJSON);
+          const { r, s } = parseDerSigLowS(assertion.response.signature);
+          const verifierAddr = document.getElementById("verifierInput").value.trim();
+
+          const payload = {
+            challenge: challengeHex,
+            assertion: {
+              authenticatorData: authDataHex,
+              clientDataJSON,
+              r,
+              s
+            },
+            ownerPubKeyX: ownerQx,
+            ownerPubKeyY: ownerQy,
+            expectedRpIdHash: rpIdHashHex,
+            expectedOrigin: location.origin,
+            castVerifyCommand:
+              `cast call ${verifierAddr} "verifyAssertion(bytes32,(bytes,string,bytes32,bytes32),bytes32,bytes32,bytes32,string)(bool)" ` +
+              `${challengeHex} "(${authDataHex},${JSON.stringify(clientDataJSON)},${r},${s})" ` +
+              `${ownerQx} ${ownerQy} ${rpIdHashHex} "${location.origin}" --rpc-url https://atlantic.dplabs-internal.com`
+          };
+          document.getElementById("signOutput").textContent = JSON.stringify(payload, null, 2);
+        } catch (err) {
+          document.getElementById("signOutput").textContent = "Assertion failed: " + err.message;
+        }
+      });
+    </script>
+  </body>
+</html>

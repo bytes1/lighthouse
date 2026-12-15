@@ -8,9 +8,13 @@
   },
   "scripts": {
     "verify:network": "node scripts/verify-network.mjs",
+    "harness:webauthn": "node scripts/webauthn-harness/server.mjs",
     "test:sdk": "pnpm --filter @lighthouse/sdk test",
     "typecheck": "pnpm --filter @lighthouse/sdk typecheck",
     "test": "pnpm test:sdk",
-    "test:contracts": "wsl -- bash -lc 'cd \"/mnt/d/Light House/contracts\" && /home/Gijo/.foundry/bin/forge test -vv'"
+    "test:contracts": "wsl --cd \"d:\\Light House\\contracts\" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka -vv"
+  },
+  "devDependencies": {
+    "@openzeppelin/contracts": "5.6.1"
   }
 }
