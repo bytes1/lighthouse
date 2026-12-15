@@ -1,0 +1,20 @@
+import React from "react";
+import { Badge } from "@/components/ui/badge";
+import type { TruthfulStatusLabel } from "@/lib/lighthouse/types";
+
+const VARIANT_MAP: Record<
+  TruthfulStatusLabel,
+  "default" | "success" | "warning" | "danger" | "secondary" | "simulated"
+> = {
+  "LOCAL PASS": "success",
+  READY: "success",
+  "ATLANTIC CONFIRMED — read-only": "default",
+  SIMULATED: "simulated",
+  BLOCKED: "danger",
+  "NOT RUN": "secondary",
+  UNKNOWN: "warning"
+};
+
+export function StatusBadge({ status }: { status: TruthfulStatusLabel }) {
+  return <Badge variant={VARIANT_MAP[status]}>{status}</Badge>;
+}

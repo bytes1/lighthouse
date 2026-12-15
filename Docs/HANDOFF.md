@@ -149,7 +149,46 @@ Part 04 native sponsorship policy (`LighthouseSponsor.sol`, `DeployPart04.s.sol`
   - Exact Part 06 env vars, activation prerequisites, CLI commands, and evidence schemas are documented in `packages/sdk/README.md`.
   - Live Atlantic deployment, custom sponsor activation (water-level `W` funding), and live assigned A/B/C execution remain `BLOCKED` pending Part 06 approval + credentials (0 assigned quota used).
 - **Next phase / files to read:**
-  - Part 06 (`docs/prompts/06-atlantic-verification.md`), `packages/sdk/README.md`, `Docs/CHALLENGE.md`, `Docs/SECURITY.md`, `Docs/DEPLOYMENTS.md`.
+  - Part 06 (`docs/prompts/06-boundary-tests.md`), `packages/sdk/README.md`, `Docs/CHALLENGE.md`, `Docs/SECURITY.md`, `Docs/DEPLOYMENTS.md`.
+
+### Part 06 — Decision Record (2026-12-15)
+- **Verified tooling & BYOA design (`LOCAL PASS`):**
+  - Built `packages/sdk/src/boundaries.ts` and `scripts/verify-boundaries.mjs` (`pnpm verify:boundaries`) supporting the developer's **"Bring your own addresses"** registration: setting `ACCOUNT_{A,B,C}_ADDRESS` enables read-only `--check` without private keys, and setting `ACCOUNT_{A,B,C}_PRIVATE_KEY` auto-derives addresses (checking consistency if both are supplied) inside closure-isolated `LocalSecp256k1Signer` objects.
+  - Strict separation between live artifacts (`evidence/part06/{manifest,prerequisites,5a-*,5b-*,account-b-control,5c-*}.json`, `evidence/receipts/<hash>.json`) and synthetic simulations (`evidence/part06/dry-run/dry-run-report.json`).
+  - Mandatory safety gates: `--execute` refuses broadcast without both `--authorize-live` and `--confirm-quota-plan`, verifies prerequisites (including Account B quota > 0 preservation), blocks duplicate re-runs of `COMPLETED` manifest cases, reconciles any `IN_PROGRESS`/`AMBIGUOUS` txHash via receipt/nonce lookup on `--resume` without auto-retrying, and halts on anomalies (e.g. A quota debit in 5A or B quota debit in 5B).
+- **Commands verified cleanly (`BypassSandbox: true`):**
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm build:sdk }; if ($LASTEXITCODE -eq 0) { pnpm test }` -> exit 0 (`37/37` Vitest tests across `7` suites).
+  - `pnpm verify:boundaries --check` -> exit 0 (live Atlantic RPC block `34711811`, `chainId 688689` & official sponsors `READY`; credentials/activation/deployer `BLOCKED`).
+  - `pnpm verify:boundaries --dry-run` -> exit 0 (`SIMULATED`; plan A=2, B=1, 5C_slots=1).
+  - `pnpm verify:boundaries --execute --case 5A` (no auth flags) -> exit 1 (`BLOCKED`).
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka --match-contract LighthouseSponsorTest -vv` -> exit 0 (`8/8` pass).
+- **Exact prerequisites & developer commands to run live Part 06 verification:**
+  1. Populate gitignored `.env` from `.env.example` with registered `ACCOUNT_A_{ADDRESS,PRIVATE_KEY}`, `ACCOUNT_B_{ADDRESS,PRIVATE_KEY}`, `ACCOUNT_C_{ADDRESS,PRIVATE_KEY}` (and `STARTER_REVISION`, `CHALLENGE_TARGET_CONTRACT`, optional `DEPLOYER_PRIVATE_KEY` + `WATER_LEVEL_W_WEI` if testing custom `LighthouseSponsor`, optional `CONCURRENCY_*` if running 5C).
+  2. Confirm read-only prerequisites without spending quota: `pnpm verify:boundaries --check`
+  3. Approve expected quota plan (`5A`: 0 A / 0 B / 1 C; `5B`: 2 A / 0 B / 1 C; `B`: 0 A / 1 B; `5C` optional: 1 micro-pool slot) and execute in order:
+     - `pnpm verify:boundaries --execute --case 5A --authorize-live --confirm-quota-plan`
+     - `pnpm verify:boundaries --execute --case 5B --authorize-live --confirm-quota-plan`
+     - `pnpm verify:boundaries --execute --case B --authorize-live --confirm-quota-plan`
+     - (Optional) `pnpm verify:boundaries --execute --case 5C --authorize-live --confirm-quota-plan`
+- **Next phase / files to read:**
+  - Once live Part 06 evidence confirms (or remains explicitly `BLOCKED` by missing external creds), Part 07 (`docs/prompts/07-frontend.md`), `Docs/ARCHITECTURE.md`, `Docs/IMPLEMENTATION.md`.
+
+### Part 07 — Decision Record (2026-12-15)
+- **Verified frontend architecture (`web/`):**
+  - Added `web` workspace (`@lighthouse/web`) to `pnpm-workspace.yaml` with `next@15.5.29`, React `19`, Tailwind CSS `3.4`, Radix UI primitives (`dialog`, `tabs`, `separator`, `slot`), `lucide-react`, `next-themes`, and `@lighthouse/sdk`. Zero database ORM or `DATABASE_URL` dependency (`database: "none"` in `/api/health`).
+  - Configured `next.config.ts` with `transpilePackages: ["@lighthouse/sdk"]` and Webpack `extensionAlias` (`".js": [".ts", ".tsx", ".js", ".jsx"]`) so `@lighthouse/sdk` ESM TypeScript exports bundle cleanly for both SSR routes and client views without external Google Font downloads.
+  - Design system: Midnight-blue `#050B16` obsidian canvas & `#0B1426` cards in dark mode with restrained luminous cyan (`#22D3EE`) active navigation & CTA pills, crisp institutional Light theme, persistent `lighthouse-theme` (`dark` / `light` / `system`) via `next-themes`, and custom SVG Lighthouse beacon & Passkey Shield-Key emblems (`web/public/lighthouse-mark.svg`, `web/components/brand/LighthouseLogo.tsx`).
+  - Implemented all 8 App Router routes (`/`, `/dashboard`, `/wallet`, `/agents`, `/sponsorship`, `/activity`, `/security-lab`, `/settings`) plus 3 stateless API routes (`/api/health`, `/api/network/status`, `/api/evidence`).
+  - Evidence integrity: `web/lib/lighthouse/evidenceLoader.ts` loads committed public JSON files on the server only, scrubs via `redactForReport`, keeps `dry-run` reports strictly `SIMULATED`, and displays `NOT RUN`/`BLOCKED` placeholders honestly for unexecuted live 5A/5B/B/5C cases.
+- **Commands verified cleanly (`BypassSandbox: true`):**
+  - `pnpm install` -> exit 0
+  - `pnpm typecheck:web; if ($LASTEXITCODE -eq 0) { pnpm test:web }; if ($LASTEXITCODE -eq 0) { pnpm build:web }` -> exit 0 (`tsc --noEmit` clean, `4/4` `foundation.test.ts`, Next.js build clean).
+  - Static check on `web/.next/static` & `Test-Path .env` -> exit 0 (`0` secret references, `.env` absent).
+  - `pnpm --filter @lighthouse/web start -p 3000` (`IsDaemon: true`) + PowerShell `Invoke-WebRequest`/`Invoke-RestMethod` -> HTTP `200` on all 8 SSR routes and 3 APIs; `/api/network/status` confirmed live Atlantic block `34713761` (server stopped cleanly afterward).
+- **Blocked interactive browser check:**
+  - `browser` subagent could not attach to Chrome (`DevToolsActivePort` missing at `C:\Users\gijop\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`). Once the user enables `chrome://inspect/#remote-debugging` in Chrome, visual screenshots across `360px`/`768px`/`1440px`/`1920px` and click-through theme persistence can be captured without code changes.
+- **Next phase / files to read:**
+  - Part 08 (`docs/prompts/08-owner-wallet.md`), `packages/sdk/src/passkeyWallet.ts`, `scripts/webauthn-harness/`, `web/components/wallet/{PasskeyOnboardingShell,DashboardView,WalletView}.tsx`.
 
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.

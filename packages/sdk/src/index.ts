@@ -8,3 +8,4 @@ export * from "./preflight.js";
 export * from "./feeAttribution.js";
 export * from "./client.js";
 export * from "./evidence.js";
+export * from "./boundaries.js";

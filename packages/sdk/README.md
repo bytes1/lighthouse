@@ -74,10 +74,17 @@ pnpm gaskey:diagnose --tx-hash 0x... --sponsor 0x... --sender-before 10000000000
 3. Fund and lock `SponsorRegistry` balance meeting `W` for custom sponsor before approving Account A & B grants.
 4. Capture pre-run balances for Account A, Account B, Account C, and Sponsor (`SponsorRegistry.lockedBalanceOf`).
 
-### Part 06 Execution Commands (Planned Sequence — Requires Explicit Approval)
-1. **Before-snapshot (`READ_ONLY`):** `pnpm gaskey:pool-monitor --json` and `pnpm gaskey:inspect ... --json`
-2. **Boundary 5A / 5B / B-control / optional 5C runner** (to be built and approved in Part 06 using `LighthouseClient` with `BOUNDARY_TEST` / `SPONSORED`, single-send RPC rules, `buildChallenge5AEvidence`, `buildChallenge5BEvidence`, `buildChallenge5CEvidence`, `serializeEvidenceReport`)
-3. **Post-tx diagnosis per confirmed tx hash:** `pnpm gaskey:diagnose --tx-hash <hash> --sponsor <addr> --sender-before <wei> --sponsor-locked-before <wei> --json`
+### Part 06 Execution Commands (Implemented in `pnpm verify:boundaries`)
+1. **Read-only prerequisite & BYOA check (default, zero broadcasts):** `pnpm verify:boundaries --check`
+2. **Deterministic local synthetic dry-run (`SIMULATED`, zero live broadcasts):** `pnpm verify:boundaries --dry-run`
+3. **Explicitly authorized live Atlantic sequence (only after BYOA `.env` setup & quota review):**
+   - `pnpm verify:boundaries --execute --case 5A --authorize-live --confirm-quota-plan`
+   - `pnpm verify:boundaries --execute --case 5B --authorize-live --confirm-quota-plan`
+   - `pnpm verify:boundaries --execute --case B --authorize-live --confirm-quota-plan`
+   - Optional bonus: `pnpm verify:boundaries --execute --case 5C --authorize-live --confirm-quota-plan`
+4. **Post-tx diagnosis per confirmed tx hash:** `pnpm gaskey:diagnose --tx-hash <hash> --sponsor <addr> --sender-before <wei> --sponsor-locked-before <wei> --json`
+
+Expected quota consumption per case: `5A` (A=0, B=0, C=1 fallback/rejected), `5B` (A=2, B=0, C=1), `B` (A=0, B=1 control), `5C` (concurrency pool slots=1). `READ_ONLY` `--check` and `--dry-run` consume `0`.
 
 ### Evidence Schemas (`packages/sdk/src/evidence.ts`)
 - `Challenge5AIdentityIsolationEvidence` (validates Account C `payerData` spoofing cannot touch Account A budget/tx counter)

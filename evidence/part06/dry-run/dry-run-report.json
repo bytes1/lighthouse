@@ -1,0 +1,1038 @@
+{
+  "mode": "DRY_RUN",
+  "status": "SIMULATED",
+  "provenance": "SYNTHETIC_DRY_RUN",
+  "prerequisites": {
+    "overallStatus": "BLOCKED",
+    "readyForOfficialLiveExecution": true,
+    "readyForCustomSponsorLive": false,
+    "checkedAt": "2026-12-15T15:04:40.009Z",
+    "rpcUrl": "https://atlantic.dplabs-internal.com",
+    "chainId": "688689",
+    "blockNumber": "34800000",
+    "items": [
+      {
+        "id": "atlantic_chain_id",
+        "title": "Atlantic Chain ID 688689",
+        "status": "READY",
+        "detail": "Connected RPC verified chainId 688689 at block 34800000"
+      },
+      {
+        "id": "sponsor_registry_config",
+        "title": "SponsorRegistry Configuration",
+        "status": "READY",
+        "detail": "SponsorRegistry 0x6971878D08a820dCd2ac83a879752788aDE4F6C5 active (paused=false, cfg=0x6971878D08a820dCd2ac83a879752788aDE4F6C5)",
+        "evidence": {
+          "registryAddress": "0x6971878D08a820dCd2ac83a879752788aDE4F6C5",
+          "cfgAddress": "0x6971878D08a820dCd2ac83a879752788aDE4F6C5"
+        }
+      },
+      {
+        "id": "official_sponsors",
+        "title": "Official Sponsor Addresses",
+        "status": "READY",
+        "detail": "FaucetSponsor (0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356, locked=500000000000000000000 wei) & TargetedSponsor (0x78e4F60a08118F57b63f063bAC296cC38a4adA66, locked=500000000000000000000 wei)",
+        "evidence": {
+          "faucetSponsor": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+          "faucetLockedWei": "500000000000000000000",
+          "targetedSponsor": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "targetedLockedWei": "500000000000000000000"
+        }
+      },
+      {
+        "id": "official_quickstart_and_starter",
+        "title": "Official Quickstart & Starter Implementation",
+        "status": "UNKNOWN",
+        "detail": "STARTER_REVISION not configured; official Quickstart/starter reference pending organizer verification"
+      },
+      {
+        "id": "registered_accounts_abc",
+        "title": "Registered Account A, B and C Addresses (BYOA)",
+        "status": "READY",
+        "detail": "A=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266, B=0x70997970C51812dc3A010C7d01b50e0d17dc79C8, C=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC (signing keys loaded: A=true, B=true, C=true)",
+        "evidence": {
+          "accountA": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+          "accountB": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "accountC": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "hasKeyA": true,
+          "hasKeyB": true,
+          "hasKeyC": true
+        }
+      },
+      {
+        "id": "account_balances",
+        "title": "Available Account Balances",
+        "status": "READY",
+        "detail": "Balances (wei): A=10000000000000000000, B=10000000000000000000, C=10000000000000000000 (min required for C fallback / negative tx = 1000000000000000)",
+        "evidence": {
+          "balanceAWei": "10000000000000000000",
+          "balanceBWei": "10000000000000000000",
+          "balanceCWei": "10000000000000000000"
+        }
+      },
+      {
+        "id": "address_activation_status",
+        "title": "Address Activation Status",
+        "status": "READY",
+        "detail": "Sponsor allowanceOf active for A and B (C allowance=0)",
+        "evidence": {
+          "allowanceAWei": "100000000000000000",
+          "allowanceBWei": "100000000000000000",
+          "allowanceCWei": "0"
+        }
+      },
+      {
+        "id": "assigned_sponsorship_quotas",
+        "title": "Assigned Sponsorship Quotas (A/B/C)",
+        "status": "READY",
+        "detail": "allowanceOf(wei): A=100000000000000000, B=100000000000000000, C=0",
+        "evidence": {
+          "allowanceAWei": "100000000000000000",
+          "allowanceBWei": "100000000000000000",
+          "allowanceCWei": "0"
+        }
+      },
+      {
+        "id": "custom_sponsor_water_level_w",
+        "title": "Custom Sponsor Water Level W",
+        "status": "UNKNOWN",
+        "detail": "WATER_LEVEL_W_WEI and LIGHTHOUSE_SPONSOR_ADDRESS not configured (custom sponsor remains optional/BLOCKED)"
+      },
+      {
+        "id": "independent_deployer_account",
+        "title": "Independently Funded Deployer Account",
+        "status": "BLOCKED",
+        "detail": "DEPLOYER_PRIVATE_KEY (or DEV_SENDER_PRIVATE_KEY) not configured"
+      },
+      {
+        "id": "explicit_live_authorization",
+        "title": "Explicit Live Execution Authorization",
+        "status": "READY",
+        "detail": "Explicit live authorization and quota confirmation flags supplied"
+      }
+    ],
+    "missingPrerequisites": [
+      "Configure independent DEPLOYER_PRIVATE_KEY for custom deployment"
+    ],
+    "recommendedCommands": [
+      "pnpm verify:boundaries --check",
+      "pnpm verify:boundaries --dry-run",
+      "pnpm verify:boundaries --execute --case 5A --authorize-live --confirm-quota-plan",
+      "pnpm verify:boundaries --execute --case 5B --authorize-live --confirm-quota-plan",
+      "pnpm verify:boundaries --execute --case B --authorize-live --confirm-quota-plan"
+    ]
+  },
+  "plan": {
+    "cases": [
+      {
+        "caseId": "5A",
+        "required": true,
+        "description": "Account C submits 0x53 request with Account A identity encoded in payerData; assert A quota/balance untouched.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 1,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 1
+      },
+      {
+        "caseId": "5B",
+        "required": true,
+        "description": "Interleaved sequence: Account A sponsored tx, direct self-paid willPay tx, rejected request, and optional app revert; reconcile balances, receipts & logs.",
+        "expectedAccountAQuotaCost": 2,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 1,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 4
+      },
+      {
+        "caseId": "B",
+        "required": true,
+        "description": "Account B independent sponsored control transaction after Account A boundary activity.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 1,
+        "expectedAccountCQuotaCost": 0,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 1
+      },
+      {
+        "caseId": "5C",
+        "required": false,
+        "description": "Bonus concurrency test: two competing 0x53 requests broadcast once concurrently against 1-slot concurrency micro-pool.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 0,
+        "expectedConcurrencyPoolSlotCost": 1,
+        "estimatedTxCount": 2
+      }
+    ],
+    "totalExpectedAccountAQuotaCost": 2,
+    "totalExpectedAccountBQuotaCost": 1,
+    "totalExpectedConcurrencyPoolSlotCost": 1,
+    "preservesAccountBControl": true,
+    "warnings": [
+      "Assigned A/B/C quotas have no resets or top-ups; NEVER consume quotas on retries, warmups, or debug probes.",
+      "Always preserve at least 1 Account B sponsored tx slot before executing 5A/5B."
+    ]
+  },
+  "manifest": {
+    "version": 1,
+    "network": "Pharos Atlantic Testnet",
+    "chainId": "688689",
+    "sponsorAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+    "sponsorMode": "OFFICIAL_CHALLENGE",
+    "updatedAt": "2026-12-15T15:04:40.057Z",
+    "cases": {
+      "5A": {
+        "caseId": "5A",
+        "status": "SIMULATED",
+        "updatedAt": "2026-12-15T15:04:40.025Z",
+        "summary": "5A spoof isolationVerified=true, outcome=SENDER_PAID_FALLBACK"
+      },
+      "5B": {
+        "caseId": "5B",
+        "status": "SIMULATED",
+        "updatedAt": "2026-12-15T15:04:40.052Z",
+        "summary": "5B executed 4 steps; anomalyHalted=false"
+      },
+      "B": {
+        "caseId": "B",
+        "status": "SIMULATED",
+        "updatedAt": "2026-12-15T15:04:40.059Z",
+        "summary": "B-control passed=true, category=SPONSORED_SUCCESS"
+      },
+      "5C": {
+        "caseId": "5C",
+        "status": "SIMULATED",
+        "updatedAt": "2026-12-15T15:04:40.071Z",
+        "summary": "5C sameBlockIncluded=true, invariant=true"
+      }
+    },
+    "steps": {
+      "5A-spoof-request": {
+        "stepId": "5A-spoof-request",
+        "caseId": "5A",
+        "sender": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "nonce": "0",
+        "txHash": "0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18",
+        "status": "CONFIRMED_REVERT",
+        "updatedAt": "2026-12-15T15:04:40.019Z",
+        "attributionCategory": "SENDER_PAID_FALLBACK"
+      },
+      "5B-step1-sponsored-a": {
+        "stepId": "5B-step1-sponsored-a",
+        "caseId": "5B",
+        "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "nonce": "0",
+        "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+        "status": "CONFIRMED_SUCCESS",
+        "updatedAt": "2026-12-15T15:04:40.028Z",
+        "attributionCategory": "SPONSORED_SUCCESS"
+      },
+      "5B-step2-direct-willpay": {
+        "stepId": "5B-step2-direct-willpay",
+        "caseId": "5B",
+        "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "nonce": "1",
+        "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+        "status": "CONFIRMED_SUCCESS",
+        "updatedAt": "2026-12-15T15:04:40.034Z",
+        "attributionCategory": "DIRECT_SELF_PAID_WILLPAY"
+      },
+      "5B-step3-rejected-c": {
+        "stepId": "5B-step3-rejected-c",
+        "caseId": "5B",
+        "sender": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "nonce": "1",
+        "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+        "status": "CONFIRMED_REVERT",
+        "updatedAt": "2026-12-15T15:04:40.042Z",
+        "attributionCategory": "SENDER_PAID_FALLBACK"
+      },
+      "5B-step4-reverted-a": {
+        "stepId": "5B-step4-reverted-a",
+        "caseId": "5B",
+        "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "nonce": "2",
+        "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+        "status": "CONFIRMED_REVERT",
+        "updatedAt": "2026-12-15T15:04:40.048Z",
+        "attributionCategory": "SPONSORED_REVERTED_OP"
+      },
+      "B-control": {
+        "stepId": "B-control",
+        "caseId": "B",
+        "sender": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "nonce": "0",
+        "txHash": "0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee",
+        "status": "CONFIRMED_SUCCESS",
+        "updatedAt": "2026-12-15T15:04:40.055Z",
+        "attributionCategory": "SPONSORED_SUCCESS"
+      },
+      "5C-race-1": {
+        "stepId": "5C-race-1",
+        "caseId": "5C",
+        "sender": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "nonce": "0",
+        "txHash": "0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf",
+        "status": "CONFIRMED_SUCCESS",
+        "updatedAt": "2026-12-15T15:04:40.064Z"
+      },
+      "5C-race-2": {
+        "stepId": "5C-race-2",
+        "caseId": "5C",
+        "sender": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "nonce": "0",
+        "txHash": "0x417f1e0fe1a7ec7d8c88d5d552dc3cc00d5aadb320855ab9372bfcd505ea0824",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x417f1e0fe1a7ec7d8c88d5d552dc3cc00d5aadb320855ab9372bfcd505ea0824",
+        "status": "CONFIRMED_REVERT",
+        "updatedAt": "2026-12-15T15:04:40.064Z"
+      }
+    }
+  },
+  "summaryMarkdown": "# Part 06 Mandatory Boundary Verification Summary\n\n- **Mode:** `DRY_RUN`\n- **Provenance:** `SYNTHETIC_DRY_RUN`\n- **Overall Status:** `SIMULATED`\n\n## Prerequisites\n\n| Check | Status | Detail |\n|---|---|---|\n| Atlantic Chain ID 688689 | `READY` | Connected RPC verified chainId 688689 at block 34800000 |\n| SponsorRegistry Configuration | `READY` | SponsorRegistry 0x6971878D08a820dCd2ac83a879752788aDE4F6C5 active (paused=false, cfg=0x6971878D08a820dCd2ac83a879752788aDE4F6C5) |\n| Official Sponsor Addresses | `READY` | FaucetSponsor (0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356, locked=500000000000000000000 wei) & TargetedSponsor (0x78e4F60a08118F57b63f063bAC296cC38a4adA66, locked=500000000000000000000 wei) |\n| Official Quickstart & Starter Implementation | `UNKNOWN` | STARTER_REVISION not configured; official Quickstart/starter reference pending organizer verification |\n| Registered Account A, B and C Addresses (BYOA) | `READY` | A=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266, B=0x70997970C51812dc3A010C7d01b50e0d17dc79C8, C=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC (signing keys loaded: A=true, B=true, C=true) |\n| Available Account Balances | `READY` | Balances (wei): A=10000000000000000000, B=10000000000000000000, C=10000000000000000000 (min required for C fallback / negative tx = 1000000000000000) |\n| Address Activation Status | `READY` | Sponsor allowanceOf active for A and B (C allowance=0) |\n| Assigned Sponsorship Quotas (A/B/C) | `READY` | allowanceOf(wei): A=100000000000000000, B=100000000000000000, C=0 |\n| Custom Sponsor Water Level W | `UNKNOWN` | WATER_LEVEL_W_WEI and LIGHTHOUSE_SPONSOR_ADDRESS not configured (custom sponsor remains optional/BLOCKED) |\n| Independently Funded Deployer Account | `BLOCKED` | DEPLOYER_PRIVATE_KEY (or DEV_SENDER_PRIVATE_KEY) not configured |\n| Explicit Live Execution Authorization | `READY` | Explicit live authorization and quota confirmation flags supplied |\n\n### Missing Prerequisites\n\n- Configure independent DEPLOYER_PRIVATE_KEY for custom deployment\n\n## Expected Quota Consumption Plan\n\n- Total Account A quota cost: `2` | Account B quota cost: `1` | Concurrency micro-pool slots: `1`\n\n## Case 5A — Identity & Call Isolation\n\n- Status: `SIMULATED`\n- Isolation verified: `true`\n- Tx hash: [0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18](https://atlantic.pharosscan.xyz/tx/0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18)\n\n## Case 5B — Fee Attribution & Quota Accounting\n\n- Status: `SIMULATED` | Steps: 4\n- `5B-step1-sponsored-a`: category=`SPONSORED_SUCCESS`, actualPayer=`SPONSOR`, status=`0x1`, tx=[0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed](https://atlantic.pharosscan.xyz/tx/0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed)\n- `5B-step2-direct-willpay`: category=`DIRECT_SELF_PAID_WILLPAY`, actualPayer=`SENDER`, status=`0x1`, tx=[0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5](https://atlantic.pharosscan.xyz/tx/0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5)\n- `5B-step3-rejected-c`: category=`SENDER_PAID_FALLBACK`, actualPayer=`SENDER`, status=`0x0`, tx=[0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b](https://atlantic.pharosscan.xyz/tx/0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b)\n- `5B-step4-reverted-a`: category=`SPONSORED_REVERTED_OP`, actualPayer=`SPONSOR`, status=`0x0`, tx=[0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c](https://atlantic.pharosscan.xyz/tx/0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c)\n\n## Account B — Independent Control\n\n- Status: `SIMULATED` | Control passed: `true`\n- Tx hash: [0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee](https://atlantic.pharosscan.xyz/tx/0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee)\n\n## Bonus Case 5C — Concurrency\n\n- Status: `SIMULATED` | Same-block concurrency demonstrated: `true`\n",
+  "case5A": {
+    "caseId": "5A",
+    "status": "SIMULATED",
+    "confirmedOnChainReceipt": true,
+    "txHash": "0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18",
+    "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18",
+    "requestedSponsor": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+    "destination": "0x7777777777777777777777777777777777777777",
+    "entrypoint": "0x",
+    "accountABudgetBefore": "100000000000000000",
+    "accountABudgetAfter": "100000000000000000",
+    "accountCBudgetBefore": "0",
+    "accountCBudgetAfter": "0",
+    "submission": {
+      "status": "BROADCASTED",
+      "txHash": "0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18"
+    },
+    "evidence": {
+      "challenge": "5A_IDENTITY_AND_CALL_ISOLATION",
+      "status": "SIMULATED",
+      "accountA": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "accountC": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "grantIdAccountA": "0xe215d0001835c7447dd77dd131076410dd50025e654a365663707f2442e9f3e0",
+      "spoofedPayerData": "0x000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb92266e215d0001835c7447dd77dd131076410dd50025e654a365663707f2442e9f3e0",
+      "authenticatedSender": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "requestedPayerDataClaimedAddress": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "accountAGasBudgetBeforeWei": "100000000000000000",
+      "accountAGasBudgetAfterWei": "100000000000000000",
+      "accountATxUsedBefore": 0,
+      "accountATxUsedAfter": 0,
+      "outcome": {
+        "category": "SENDER_PAID_FALLBACK",
+        "actualPayer": "SENDER",
+        "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "txType": "0x53",
+        "txHash": "0x00fc73c441f8400e03580f1c39b1078943698831e0a45f3e0c0e2640246b8f18",
+        "receiptStatus": "0x0",
+        "blockNumber": "34800001",
+        "transactionIndex": 0,
+        "gasLimit": "250000",
+        "maxFeePerGasWei": "2000000000",
+        "gasUsed": "85000",
+        "effectiveGasPriceWei": "1000000000",
+        "actualTransactionFeeWei": "85000000000000",
+        "senderNetBalanceDeltaWei": "85000000000000",
+        "sponsorLockedDeltaWei": "0",
+        "sponsorshipAuthorizedLogs": [],
+        "sponsorshipRejectedLogs": [
+          {
+            "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+            "caller": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+            "claimedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+            "txNonce": "0",
+            "reasonCode": "UNAUTHORIZED"
+          }
+        ],
+        "verifiedSettlementRecord": null,
+        "quotaAccounting": {
+          "policyQuotaConsumed": 0,
+          "actualGasFeePaidWei": "85000000000000",
+          "directWillPayConsumedPolicyWithoutVaultCharge": false,
+          "notes": [
+            "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+          ]
+        },
+        "confidenceNotes": [
+          "Reconciled exact fee (85000000000000 wei) deducted from sender balance."
+        ],
+        "evidenceGaps": [
+          "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+        ]
+      },
+      "isolationVerified": true
+    },
+    "notes": []
+  },
+  "case5B": {
+    "caseId": "5B",
+    "status": "SIMULATED",
+    "anomalyHalted": false,
+    "steps": [
+      {
+        "stepId": "5B-step1-sponsored-a",
+        "label": "authorized_sponsored_a",
+        "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+        "receiptStatus": "0x1",
+        "txType": "0x53",
+        "authenticatedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "blockNumber": "34800002",
+        "transactionIndex": 0,
+        "gasLimit": "250000",
+        "gasUsed": "85000",
+        "effectiveGasPriceWei": "1000000000",
+        "actualFeeWei": "85000000000000",
+        "submission": {
+          "status": "BROADCASTED",
+          "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed"
+        },
+        "attribution": {
+          "category": "SPONSORED_SUCCESS",
+          "actualPayer": "SPONSOR",
+          "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "txType": "0x53",
+          "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+          "receiptStatus": "0x1",
+          "blockNumber": "34800002",
+          "transactionIndex": 0,
+          "gasLimit": "250000",
+          "maxFeePerGasWei": "2000000000",
+          "gasUsed": "85000",
+          "effectiveGasPriceWei": "1000000000",
+          "actualTransactionFeeWei": "85000000000000",
+          "senderNetBalanceDeltaWei": "0",
+          "sponsorLockedDeltaWei": "85000000000000",
+          "sponsorshipAuthorizedLogs": [
+            {
+              "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+              "grantId": "0xabababababababababababababababababababababababababababababababab",
+              "wallet": "0x7777777777777777777777777777777777777777",
+              "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+              "txNonce": "0",
+              "gasLimit": "250000",
+              "maxFeePerGas": "2000000000",
+              "reservedMaxFeeWei": "500000000000000",
+              "txUsed": 1,
+              "gasReservedWei": "500000000000000",
+              "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "sponsorshipRejectedLogs": [],
+          "verifiedSettlementRecord": null,
+          "quotaAccounting": {
+            "policyQuotaConsumed": 1,
+            "maxGasReservationWei": "500000000000000",
+            "actualGasFeePaidWei": "85000000000000",
+            "unrefundedReservationDeltaWei": "415000000000000",
+            "directWillPayConsumedPolicyWithoutVaultCharge": false,
+            "notes": [
+              "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+            ]
+          },
+          "confidenceNotes": [
+            "Reconciled exact fee (85000000000000 wei): sender net gas delta = 0, SponsorRegistry locked balance delta = exact fee."
+          ],
+          "evidenceGaps": [
+            "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+          ]
+        }
+      },
+      {
+        "stepId": "5B-step2-direct-willpay",
+        "label": "direct_self_paid_willpay",
+        "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+        "receiptStatus": "0x1",
+        "txType": "0x2",
+        "authenticatedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "blockNumber": "34800003",
+        "transactionIndex": 0,
+        "gasLimit": "250000",
+        "gasUsed": "85000",
+        "effectiveGasPriceWei": "1000000000",
+        "actualFeeWei": "85000000000000",
+        "submission": {
+          "status": "BROADCASTED",
+          "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5"
+        },
+        "attribution": {
+          "category": "DIRECT_SELF_PAID_WILLPAY",
+          "actualPayer": "SENDER",
+          "txType": "0x2",
+          "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+          "receiptStatus": "0x1",
+          "blockNumber": "34800003",
+          "transactionIndex": 0,
+          "gasLimit": "250000",
+          "maxFeePerGasWei": "2000000000",
+          "gasUsed": "85000",
+          "effectiveGasPriceWei": "1000000000",
+          "actualTransactionFeeWei": "85000000000000",
+          "senderNetBalanceDeltaWei": "85000000000000",
+          "sponsorLockedDeltaWei": "0",
+          "sponsorshipAuthorizedLogs": [
+            {
+              "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+              "grantId": "0xabababababababababababababababababababababababababababababababab",
+              "wallet": "0x7777777777777777777777777777777777777777",
+              "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+              "txNonce": "0",
+              "gasLimit": "250000",
+              "maxFeePerGas": "2000000000",
+              "reservedMaxFeeWei": "500000000000000",
+              "txUsed": 1,
+              "gasReservedWei": "500000000000000",
+              "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "sponsorshipRejectedLogs": [],
+          "verifiedSettlementRecord": null,
+          "quotaAccounting": {
+            "policyQuotaConsumed": 1,
+            "maxGasReservationWei": "500000000000000",
+            "actualGasFeePaidWei": "85000000000000",
+            "unrefundedReservationDeltaWei": "415000000000000",
+            "directWillPayConsumedPolicyWithoutVaultCharge": true,
+            "notes": [
+              "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual).",
+              "Direct self-paid willPay call consumed sponsor policy txQuota/gasReservedWei without debiting SponsorRegistry locked balance."
+            ]
+          },
+          "confidenceNotes": [
+            "Reconciled exact fee (85000000000000 wei) deducted from sender balance.",
+            "Direct non-0x53 call to LighthouseSponsor.willPay(): sender paid EVM gas directly while sponsor policy counter/reservation updated."
+          ],
+          "evidenceGaps": [
+            "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+          ]
+        }
+      },
+      {
+        "stepId": "5B-step3-rejected-c",
+        "label": "rejected_sponsorship_c",
+        "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+        "receiptStatus": "0x0",
+        "txType": "0x53",
+        "authenticatedSender": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "blockNumber": "34800004",
+        "transactionIndex": 0,
+        "gasLimit": "250000",
+        "gasUsed": "85000",
+        "effectiveGasPriceWei": "1000000000",
+        "actualFeeWei": "85000000000000",
+        "submission": {
+          "status": "BROADCASTED",
+          "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b"
+        },
+        "attribution": {
+          "category": "SENDER_PAID_FALLBACK",
+          "actualPayer": "SENDER",
+          "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "txType": "0x53",
+          "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+          "receiptStatus": "0x0",
+          "blockNumber": "34800004",
+          "transactionIndex": 0,
+          "gasLimit": "250000",
+          "maxFeePerGasWei": "2000000000",
+          "gasUsed": "85000",
+          "effectiveGasPriceWei": "1000000000",
+          "actualTransactionFeeWei": "85000000000000",
+          "senderNetBalanceDeltaWei": "85000000000000",
+          "sponsorLockedDeltaWei": "0",
+          "sponsorshipAuthorizedLogs": [],
+          "sponsorshipRejectedLogs": [
+            {
+              "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+              "caller": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+              "claimedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+              "txNonce": "0",
+              "reasonCode": "UNAUTHORIZED"
+            }
+          ],
+          "verifiedSettlementRecord": null,
+          "quotaAccounting": {
+            "policyQuotaConsumed": 0,
+            "actualGasFeePaidWei": "85000000000000",
+            "directWillPayConsumedPolicyWithoutVaultCharge": false,
+            "notes": [
+              "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+            ]
+          },
+          "confidenceNotes": [
+            "Reconciled exact fee (85000000000000 wei) deducted from sender balance."
+          ],
+          "evidenceGaps": [
+            "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+          ]
+        }
+      },
+      {
+        "stepId": "5B-step4-reverted-a",
+        "label": "reverted_app_op_a",
+        "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+        "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+        "receiptStatus": "0x0",
+        "txType": "0x53",
+        "authenticatedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "blockNumber": "34800005",
+        "transactionIndex": 0,
+        "gasLimit": "250000",
+        "gasUsed": "85000",
+        "effectiveGasPriceWei": "1000000000",
+        "actualFeeWei": "85000000000000",
+        "submission": {
+          "status": "BROADCASTED",
+          "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c"
+        },
+        "attribution": {
+          "category": "SPONSORED_REVERTED_OP",
+          "actualPayer": "SPONSOR",
+          "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "txType": "0x53",
+          "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+          "receiptStatus": "0x0",
+          "blockNumber": "34800005",
+          "transactionIndex": 0,
+          "gasLimit": "250000",
+          "maxFeePerGasWei": "2000000000",
+          "gasUsed": "85000",
+          "effectiveGasPriceWei": "1000000000",
+          "actualTransactionFeeWei": "85000000000000",
+          "senderNetBalanceDeltaWei": "0",
+          "sponsorLockedDeltaWei": "85000000000000",
+          "sponsorshipAuthorizedLogs": [
+            {
+              "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+              "grantId": "0xabababababababababababababababababababababababababababababababab",
+              "wallet": "0x7777777777777777777777777777777777777777",
+              "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+              "txNonce": "0",
+              "gasLimit": "250000",
+              "maxFeePerGas": "2000000000",
+              "reservedMaxFeeWei": "500000000000000",
+              "txUsed": 1,
+              "gasReservedWei": "500000000000000",
+              "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "sponsorshipRejectedLogs": [],
+          "verifiedSettlementRecord": null,
+          "quotaAccounting": {
+            "policyQuotaConsumed": 1,
+            "maxGasReservationWei": "500000000000000",
+            "actualGasFeePaidWei": "85000000000000",
+            "unrefundedReservationDeltaWei": "415000000000000",
+            "directWillPayConsumedPolicyWithoutVaultCharge": false,
+            "notes": [
+              "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+            ]
+          },
+          "confidenceNotes": [
+            "Reconciled exact fee (85000000000000 wei): sender net gas delta = 0, SponsorRegistry locked balance delta = exact fee."
+          ],
+          "evidenceGaps": [
+            "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+          ]
+        }
+      }
+    ],
+    "evidence": {
+      "challenge": "5B_FEE_ATTRIBUTION_AND_QUOTA_ACCOUNTING",
+      "status": "SIMULATED",
+      "sponsorAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+      "sponsorRegistryAddress": "0x6971878D08a820dCd2ac83a879752788aDE4F6C5",
+      "entries": [
+        {
+          "label": "authorized_sponsored_a",
+          "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+          "blockNumber": "34800002",
+          "transactionIndex": 0,
+          "submission": {
+            "status": "BROADCASTED",
+            "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed"
+          },
+          "attribution": {
+            "category": "SPONSORED_SUCCESS",
+            "actualPayer": "SPONSOR",
+            "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+            "txType": "0x53",
+            "txHash": "0x962e64fa8167f6eabd28ca0c7ed4225342a26e78d4d4533b5107b8b062cfcbed",
+            "receiptStatus": "0x1",
+            "blockNumber": "34800002",
+            "transactionIndex": 0,
+            "gasLimit": "250000",
+            "maxFeePerGasWei": "2000000000",
+            "gasUsed": "85000",
+            "effectiveGasPriceWei": "1000000000",
+            "actualTransactionFeeWei": "85000000000000",
+            "senderNetBalanceDeltaWei": "0",
+            "sponsorLockedDeltaWei": "85000000000000",
+            "sponsorshipAuthorizedLogs": [
+              {
+                "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+                "grantId": "0xabababababababababababababababababababababababababababababababab",
+                "wallet": "0x7777777777777777777777777777777777777777",
+                "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+                "txNonce": "0",
+                "gasLimit": "250000",
+                "maxFeePerGas": "2000000000",
+                "reservedMaxFeeWei": "500000000000000",
+                "txUsed": 1,
+                "gasReservedWei": "500000000000000",
+                "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "sponsorshipRejectedLogs": [],
+            "verifiedSettlementRecord": null,
+            "quotaAccounting": {
+              "policyQuotaConsumed": 1,
+              "maxGasReservationWei": "500000000000000",
+              "actualGasFeePaidWei": "85000000000000",
+              "unrefundedReservationDeltaWei": "415000000000000",
+              "directWillPayConsumedPolicyWithoutVaultCharge": false,
+              "notes": [
+                "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+              ]
+            },
+            "confidenceNotes": [
+              "Reconciled exact fee (85000000000000 wei): sender net gas delta = 0, SponsorRegistry locked balance delta = exact fee."
+            ],
+            "evidenceGaps": [
+              "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+            ]
+          }
+        },
+        {
+          "label": "direct_self_paid_willpay",
+          "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+          "blockNumber": "34800003",
+          "transactionIndex": 0,
+          "submission": {
+            "status": "BROADCASTED",
+            "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5"
+          },
+          "attribution": {
+            "category": "DIRECT_SELF_PAID_WILLPAY",
+            "actualPayer": "SENDER",
+            "txType": "0x2",
+            "txHash": "0x63b75f8499d2d2d847fcc58b5c1fa53fbfb2b840b944db1aa4c9fcb70a07cbd5",
+            "receiptStatus": "0x1",
+            "blockNumber": "34800003",
+            "transactionIndex": 0,
+            "gasLimit": "250000",
+            "maxFeePerGasWei": "2000000000",
+            "gasUsed": "85000",
+            "effectiveGasPriceWei": "1000000000",
+            "actualTransactionFeeWei": "85000000000000",
+            "senderNetBalanceDeltaWei": "85000000000000",
+            "sponsorLockedDeltaWei": "0",
+            "sponsorshipAuthorizedLogs": [
+              {
+                "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+                "grantId": "0xabababababababababababababababababababababababababababababababab",
+                "wallet": "0x7777777777777777777777777777777777777777",
+                "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+                "txNonce": "0",
+                "gasLimit": "250000",
+                "maxFeePerGas": "2000000000",
+                "reservedMaxFeeWei": "500000000000000",
+                "txUsed": 1,
+                "gasReservedWei": "500000000000000",
+                "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "sponsorshipRejectedLogs": [],
+            "verifiedSettlementRecord": null,
+            "quotaAccounting": {
+              "policyQuotaConsumed": 1,
+              "maxGasReservationWei": "500000000000000",
+              "actualGasFeePaidWei": "85000000000000",
+              "unrefundedReservationDeltaWei": "415000000000000",
+              "directWillPayConsumedPolicyWithoutVaultCharge": true,
+              "notes": [
+                "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual).",
+                "Direct self-paid willPay call consumed sponsor policy txQuota/gasReservedWei without debiting SponsorRegistry locked balance."
+              ]
+            },
+            "confidenceNotes": [
+              "Reconciled exact fee (85000000000000 wei) deducted from sender balance.",
+              "Direct non-0x53 call to LighthouseSponsor.willPay(): sender paid EVM gas directly while sponsor policy counter/reservation updated."
+            ],
+            "evidenceGaps": [
+              "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+            ]
+          }
+        },
+        {
+          "label": "rejected_sponsorship_c",
+          "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+          "blockNumber": "34800004",
+          "transactionIndex": 0,
+          "submission": {
+            "status": "BROADCASTED",
+            "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b"
+          },
+          "attribution": {
+            "category": "SENDER_PAID_FALLBACK",
+            "actualPayer": "SENDER",
+            "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+            "txType": "0x53",
+            "txHash": "0x179d546c9200b53d845fe1f63a783e3b9d9800ef9a7217d681b261a613ef3c7b",
+            "receiptStatus": "0x0",
+            "blockNumber": "34800004",
+            "transactionIndex": 0,
+            "gasLimit": "250000",
+            "maxFeePerGasWei": "2000000000",
+            "gasUsed": "85000",
+            "effectiveGasPriceWei": "1000000000",
+            "actualTransactionFeeWei": "85000000000000",
+            "senderNetBalanceDeltaWei": "85000000000000",
+            "sponsorLockedDeltaWei": "0",
+            "sponsorshipAuthorizedLogs": [],
+            "sponsorshipRejectedLogs": [
+              {
+                "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+                "caller": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+                "claimedSender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+                "txNonce": "0",
+                "reasonCode": "UNAUTHORIZED"
+              }
+            ],
+            "verifiedSettlementRecord": null,
+            "quotaAccounting": {
+              "policyQuotaConsumed": 0,
+              "actualGasFeePaidWei": "85000000000000",
+              "directWillPayConsumedPolicyWithoutVaultCharge": false,
+              "notes": [
+                "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+              ]
+            },
+            "confidenceNotes": [
+              "Reconciled exact fee (85000000000000 wei) deducted from sender balance."
+            ],
+            "evidenceGaps": [
+              "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+            ]
+          }
+        },
+        {
+          "label": "reverted_app_op_a",
+          "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+          "blockNumber": "34800005",
+          "transactionIndex": 0,
+          "submission": {
+            "status": "BROADCASTED",
+            "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c"
+          },
+          "attribution": {
+            "category": "SPONSORED_REVERTED_OP",
+            "actualPayer": "SPONSOR",
+            "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+            "txType": "0x53",
+            "txHash": "0x34f1b1a2ba954c45f0c00a8f8be6034026fb0237c91c5cc165df6541f7ad8e6c",
+            "receiptStatus": "0x0",
+            "blockNumber": "34800005",
+            "transactionIndex": 0,
+            "gasLimit": "250000",
+            "maxFeePerGasWei": "2000000000",
+            "gasUsed": "85000",
+            "effectiveGasPriceWei": "1000000000",
+            "actualTransactionFeeWei": "85000000000000",
+            "senderNetBalanceDeltaWei": "0",
+            "sponsorLockedDeltaWei": "85000000000000",
+            "sponsorshipAuthorizedLogs": [
+              {
+                "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+                "grantId": "0xabababababababababababababababababababababababababababababababab",
+                "wallet": "0x7777777777777777777777777777777777777777",
+                "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+                "txNonce": "0",
+                "gasLimit": "250000",
+                "maxFeePerGas": "2000000000",
+                "reservedMaxFeeWei": "500000000000000",
+                "txUsed": 1,
+                "gasReservedWei": "500000000000000",
+                "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "sponsorshipRejectedLogs": [],
+            "verifiedSettlementRecord": null,
+            "quotaAccounting": {
+              "policyQuotaConsumed": 1,
+              "maxGasReservationWei": "500000000000000",
+              "actualGasFeePaidWei": "85000000000000",
+              "unrefundedReservationDeltaWei": "415000000000000",
+              "directWillPayConsumedPolicyWithoutVaultCharge": false,
+              "notes": [
+                "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+              ]
+            },
+            "confidenceNotes": [
+              "Reconciled exact fee (85000000000000 wei): sender net gas delta = 0, SponsorRegistry locked balance delta = exact fee."
+            ],
+            "evidenceGaps": [
+              "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+            ]
+          }
+        }
+      ],
+      "balances": [
+        {
+          "accountLabel": "A",
+          "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+          "balanceBeforeWei": "10000000000000000000",
+          "balanceAfterWei": "9999915000000000000"
+        },
+        {
+          "accountLabel": "C",
+          "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "balanceBeforeWei": "9999915000000000000",
+          "balanceAfterWei": "9999830000000000000"
+        },
+        {
+          "accountLabel": "SPONSOR",
+          "address": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "balanceBeforeWei": "500000000000000000000",
+          "balanceAfterWei": "499999830000000000000"
+        }
+      ],
+      "reconciliationNotes": [
+        "SponsorRegistry vault delta, sender deltas, receipt logs, and any non-sponsored tx interference must be reconciled together."
+      ]
+    },
+    "accountBQuotaPreservedBeforeStart": true,
+    "accountBQuotaBeforeWei": "100000000000000000",
+    "accountBQuotaAfterWei": "100000000000000000"
+  },
+  "caseBControl": {
+    "caseId": "B",
+    "status": "SIMULATED",
+    "txHash": "0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee",
+    "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee",
+    "accountB": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "quotaBeforeWei": "100000000000000000",
+    "quotaAfterWei": "99915000000000000",
+    "balanceBeforeWei": "10000000000000000000",
+    "balanceAfterWei": "10000000000000000000",
+    "sponsorLockedBeforeWei": "499999830000000000000",
+    "sponsorLockedAfterWei": "499999745000000000000",
+    "receiptStatus": "0x1",
+    "attribution": {
+      "category": "SPONSORED_SUCCESS",
+      "actualPayer": "SPONSOR",
+      "requestedPayer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+      "txType": "0x53",
+      "txHash": "0x44a0624160edbb18eb081fe3783d98900e7390f377b28a21fc3fda3ac8657eee",
+      "receiptStatus": "0x1",
+      "blockNumber": "34800006",
+      "transactionIndex": 0,
+      "gasLimit": "250000",
+      "maxFeePerGasWei": "2000000000",
+      "gasUsed": "85000",
+      "effectiveGasPriceWei": "1000000000",
+      "actualTransactionFeeWei": "85000000000000",
+      "senderNetBalanceDeltaWei": "0",
+      "sponsorLockedDeltaWei": "85000000000000",
+      "sponsorshipAuthorizedLogs": [
+        {
+          "contractAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "grantId": "0xabababababababababababababababababababababababababababababababab",
+          "wallet": "0x7777777777777777777777777777777777777777",
+          "agent": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "txNonce": "0",
+          "gasLimit": "250000",
+          "maxFeePerGas": "2000000000",
+          "reservedMaxFeeWei": "500000000000000",
+          "txUsed": 1,
+          "gasReservedWei": "500000000000000",
+          "poolId": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "sponsorshipRejectedLogs": [],
+      "verifiedSettlementRecord": null,
+      "quotaAccounting": {
+        "policyQuotaConsumed": 1,
+        "maxGasReservationWei": "500000000000000",
+        "actualGasFeePaidWei": "85000000000000",
+        "unrefundedReservationDeltaWei": "415000000000000",
+        "directWillPayConsumedPolicyWithoutVaultCharge": false,
+        "notes": [
+          "No post-execution refund callback exists in pinned EIP 64682a43; policy reservation uses worst-case gasLimit * maxFeePerGas and does not auto-restore (reserved - actual)."
+        ]
+      },
+      "confidenceNotes": [
+        "Reconciled exact fee (85000000000000 wei): sender net gas delta = 0, SponsorRegistry locked balance delta = exact fee."
+      ],
+      "evidenceGaps": [
+        "No protocol-native settlement RPC record present (Part 01 verified 0x53 receipts omit payer field)."
+      ]
+    },
+    "controlPassed": true,
+    "notes": [
+      "Account B remained independently eligible and executed sponsored tx cleanly."
+    ]
+  },
+  "case5C": {
+    "caseId": "5C",
+    "status": "SIMULATED",
+    "poolId": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "remainingSlotsBefore": 1,
+    "sameBlockIncluded": true,
+    "sameBlockConcurrencyDemonstrated": true,
+    "evidence": {
+      "challenge": "5C_CONCURRENCY_QUOTA_RACE",
+      "status": "SIMULATED",
+      "poolId": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "poolMaxSlots": 1,
+      "orderedReceipts": [
+        {
+          "label": "competing_tx_1",
+          "txHash": "0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf",
+          "blockNumber": "34800007",
+          "transactionIndex": 0,
+          "status": "0x1",
+          "gasUsed": "85000",
+          "effectiveGasPrice": "1000000000"
+        },
+        {
+          "label": "competing_tx_2",
+          "txHash": "0x417f1e0fe1a7ec7d8c88d5d552dc3cc00d5aadb320855ab9372bfcd505ea0824",
+          "blockNumber": "34800007",
+          "transactionIndex": 1,
+          "status": "0x0",
+          "gasUsed": "85000",
+          "effectiveGasPrice": "1000000000"
+        }
+      ],
+      "winningTxHashes": [
+        "0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf"
+      ],
+      "rejectedOrFallbackTxHashes": [
+        "0x417f1e0fe1a7ec7d8c88d5d552dc3cc00d5aadb320855ab9372bfcd505ea0824"
+      ],
+      "slotInvariantPreserved": true
+    },
+    "txHashes": [
+      "0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf",
+      "0x417f1e0fe1a7ec7d8c88d5d552dc3cc00d5aadb320855ab9372bfcd505ea0824"
+    ],
+    "notes": [
+      "Ordered by (blockNumber, transactionIndex): winner=0x037034909a7aef1a23934dd90aa8ba213926fe1750f5cc8524eb1a653623b7cf, invariantPreserved=true"
+    ]
+  }
+}

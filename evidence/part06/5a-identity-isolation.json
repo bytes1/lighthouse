@@ -1,0 +1,11 @@
+{
+  "challenge": "5A_IDENTITY_AND_CALL_ISOLATION",
+  "status": "NOT RUN",
+  "liveExecutionReady": false,
+  "missingPrerequisites": [
+    "Set distinct registered Account A, B, and C addresses (and signing keys for --execute)",
+    "Configure independent DEPLOYER_PRIVATE_KEY for custom deployment",
+    "Explicit live authorization (--authorize-live --confirm-quota-plan)"
+  ],
+  "note": "Live Atlantic verification not executed yet; synthetic dry-run artifacts are stored separately in evidence/part06/dry-run/."
+}

@@ -1,0 +1,153 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  createHttpJsonRpcTransport,
+  getBalance,
+  getCode,
+  getRpcChainId,
+  readSponsorRegistryAccount,
+  readSponsorVaultStatus
+} from "@lighthouse/sdk";
+import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
+import type { NetworkStatusPayload, SponsorVaultSummary } from "@/lib/lighthouse/types";
+import { validateAddressInput } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const walletParam = request.nextUrl.searchParams.get("wallet");
+  let watchedAddress: `0x${string}` | null = null;
+
+  if (walletParam) {
+    const check = validateAddressInput(walletParam);
+    if (!check.valid || !check.normalized) {
+      return NextResponse.json(
+        { error: check.error ?? "Invalid wallet query parameter" },
+        { status: 400 }
+      );
+    }
+    watchedAddress = check.normalized;
+  }
+
+  const rpcUrl = LIGHTHOUSE_WEB_CONFIG.network.rpcUrl;
+  const transport = createHttpJsonRpcTransport(rpcUrl, { timeoutMs: 6000 });
+  const registryAddr = LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry;
+
+  try {
+    const [chainId, blockHex, registryCode] = await Promise.all([
+      getRpcChainId(transport),
+      transport.request<`0x${string}`>("eth_blockNumber"),
+      getCode(transport, registryAddr)
+    ]);
+
+    const registryDeployed = registryCode !== "0x" && registryCode.length > 2;
+    let paused: boolean | null = null;
+    let cfgAddress: string | null = null;
+
+    if (registryDeployed) {
+      const regAccount = await readSponsorRegistryAccount(
+        transport,
+        registryAddr,
+        LIGHTHOUSE_WEB_CONFIG.protocol.targetedSponsor
+      ).catch(() => null);
+      if (regAccount) {
+        paused = regAccount.registryPaused;
+        cfgAddress = regAccount.cfgAddress ?? null;
+      }
+    }
+
+    const [faucet, targeted] = await Promise.all([
+      readSponsorVaultStatus(transport, {
+        sponsorAddress: LIGHTHOUSE_WEB_CONFIG.protocol.faucetSponsor,
+        registryAddress: registryAddr,
+        mode: "OFFICIAL_CHALLENGE"
+      }).catch(() => null),
+      readSponsorVaultStatus(transport, {
+        sponsorAddress: LIGHTHOUSE_WEB_CONFIG.protocol.targetedSponsor,
+        registryAddress: registryAddr,
+        mode: "OFFICIAL_CHALLENGE"
+      }).catch(() => null)
+    ]);
+
+    const officialSponsors: SponsorVaultSummary[] = [
+      {
+        label: "Official FaucetSponsor",
+        address: LIGHTHOUSE_WEB_CONFIG.protocol.faucetSponsor,
+        deployed: Boolean(faucet?.deployed),
+        lockedBalanceWei: faucet?.lockedBalanceWei?.toString() ?? null,
+        pendingWithdrawalWei: faucet?.pendingWithdrawalWei?.toString() ?? null,
+        registryPaused: faucet?.registryPaused ?? paused,
+        status: faucet?.deployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED",
+        note: "Warmup sponsorship pool inspected via read-only SponsorRegistry query."
+      },
+      {
+        label: "Official TargetedSponsor",
+        address: LIGHTHOUSE_WEB_CONFIG.protocol.targetedSponsor,
+        deployed: Boolean(targeted?.deployed),
+        lockedBalanceWei: targeted?.lockedBalanceWei?.toString() ?? null,
+        pendingWithdrawalWei: targeted?.pendingWithdrawalWei?.toString() ?? null,
+        registryPaused: targeted?.registryPaused ?? paused,
+        status: targeted?.deployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED",
+        note: "Core challenge sponsor inspected via read-only SponsorRegistry query."
+      }
+    ];
+
+    let nativeBalanceWei: string | null = null;
+    let walletDeployed: boolean | null = null;
+    if (watchedAddress) {
+      const [bal, code] = await Promise.all([
+        getBalance(transport, watchedAddress, "latest"),
+        getCode(transport, watchedAddress)
+      ]);
+      nativeBalanceWei = bal.toString();
+      walletDeployed = code !== "0x" && code.length > 2;
+    }
+
+    const payload: NetworkStatusPayload = {
+      fetchedAt: new Date().toISOString(),
+      rpcReachable: true,
+      rpcUrl,
+      chainId: Number(chainId),
+      expectedChainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
+      blockNumber: BigInt(blockHex).toString(),
+      sponsorRegistry: {
+        address: registryAddr,
+        deployed: registryDeployed,
+        paused,
+        cfgAddress
+      },
+      officialSponsors,
+      customDeploymentsConfigured: hasCustomLighthouseDeployment(),
+      watchedWallet: {
+        address: watchedAddress,
+        nativeBalanceWei,
+        deployed: walletDeployed
+      }
+    };
+
+    return NextResponse.json(payload);
+  } catch (err) {
+    const fallback: NetworkStatusPayload = {
+      fetchedAt: new Date().toISOString(),
+      rpcReachable: false,
+      rpcUrl,
+      chainId: null,
+      expectedChainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
+      blockNumber: null,
+      error: err instanceof Error ? err.message : "Atlantic RPC unreachable",
+      sponsorRegistry: {
+        address: registryAddr,
+        deployed: false,
+        paused: null,
+        cfgAddress: null
+      },
+      officialSponsors: [],
+      customDeploymentsConfigured: hasCustomLighthouseDeployment(),
+      watchedWallet: {
+        address: watchedAddress,
+        nativeBalanceWei: null,
+        deployed: null
+      }
+    };
+    return NextResponse.json(fallback, { status: 200 });
+  }
+}

@@ -9,8 +9,8 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 03 | BLOCKED (LOCAL PASS; LIVE ATLANTIC DEPLOY BLOCKED) | Forge 42/42 (`LOCAL PASS`, incl. 10 new GasKey tests & 2 fuzz suites), SDK 11/11 (`LOCAL PASS`, incl. 4 GasKey tests); live Atlantic deploy `BLOCKED` |
 | 04 | BLOCKED (LOCAL PASS; LIVE ACTIVATION BLOCKED) | `LighthouseSponsor.sol`, Forge 50/50 (`LOCAL PASS`, incl. 8 sponsor/5A/5B/5C/fuzz tests), SDK 11/11 (`LOCAL PASS`), `evidence/part04-local-boundary-report.json` (`SIMULATED`); live Atlantic deploy & activation `BLOCKED` |
 | 05 | BLOCKED (LOCAL PASS + READ-ONLY CLI ATLANTIC CONFIRMED; LIVE 0x53 TX BLOCKED) | `@lighthouse/sdk` 29/29 Vitest (`LOCAL PASS`), `tsc` build clean, Foundry 50/50 regression (`LOCAL PASS`), `gaskey:decode` (`LOCAL PASS`), `gaskey:pool-monitor` (`ATLANTIC CONFIRMED` read-only at block `34710481`); live `0x53` submission & assigned A/B/C execution `BLOCKED` |
-| 06 | NOT RUN | Mandatory 5A/5B, B control; optional 5C |
-| 07 | NOT RUN | Database-free frontend |
+| 06 | BLOCKED (TOOLING & LOCAL TESTS PASS + READ-ONLY CHECK ATLANTIC CONFIRMED; LIVE 5A/5B/B/5C BLOCKED) | `verify:boundaries` CLI (`--check`, `--dry-run`, `--execute` safety gate), `boundaries.ts` (`37/37` SDK Vitest `LOCAL PASS`, `8/8` `LighthouseSponsorTest` `LOCAL PASS`), `evidence/part06/prerequisites.json` (`ATLANTIC CONFIRMED` at block `34711811` + missing BYOA creds/activation `BLOCKED`), `evidence/part06/dry-run/dry-run-report.json` (`SIMULATED`); `0` assigned quota consumed |
+| 07 | LOCAL PASS (BUILD + TESTS + SSR + READ-ONLY ATLANTIC API CONFIRMED; INTERACTIVE CHROME CHECK BLOCKED) | `web/` Next.js 15.5.29 App Router + TypeScript + Tailwind + shadcn/ui + `next-themes`, 8 routes & 3 stateless API routes (`database: "none"`), `typecheck`/`vitest` `4/4`/`next build` (`LOCAL PASS`), HTTP `200` on all 8 routes + live `/api/network/status` at block `34713761` (`ATLANTIC CONFIRMED — read-only`), zero `.next/static` secret exposure; headless Chrome DevTools check `BLOCKED` (`DevToolsActivePort` absent) |
 | 08 | NOT RUN | Owner experience |
 | 09 | NOT RUN | GasKey management |
 | 10 | NOT RUN | Sponsor dashboard and Security Lab |
@@ -159,3 +159,61 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
   - Advisory preflight (`SENDER_PAYMENT_RISK`) cannot guarantee zero sender fee exposure on-chain; `LighthouseClient` enforces explicit authorization + fallback risk acknowledgement rather than claiming deterministic exemption.
   - Receipt `0x53` absence of `payer` and absence of post-op refund callbacks mean fee attribution requires independent before/after sender & vault deltas or protocol settlement records (`INCONCLUSIVE` otherwise), and unused reserved gas stays debited against conservative policy budgets.
 - **Suggested commit:** `feat: add native Pharos Lighthouse SDK and transaction diagnostics`
+
+### Part 06 Record
+- **Part / date / status:** Part 06 / 2026-12-15 / `BLOCKED` (`LOCAL PASS` tooling/tests + read-only `check` `ATLANTIC CONFIRMED` + `--dry-run` `SIMULATED`; live assigned Atlantic execution `BLOCKED`)
+- **Changed files:**
+  - Config template: `.env.example` (added BYOA `ACCOUNT_{A,B,C}_{ADDRESS,PRIVATE_KEY}`, `DEPLOYER_PRIVATE_KEY`, `CHALLENGE_*`, `LIGHTHOUSE_*`, `CONCURRENCY_*`, `WATER_LEVEL_W_WEI`, `PART06_LIVE_EXECUTION_AUTHORIZED`)
+  - SDK: `packages/sdk/src/boundaries.ts`, `packages/sdk/src/index.ts`, `packages/sdk/test/boundaryRunner.test.ts`, `packages/sdk/README.md`
+  - CLI & scripts: `scripts/verify-boundaries.mjs`, `package.json`
+  - Evidence artifacts (`CHECK` / `SIMULATED` / `NOT RUN` placeholders): `evidence/part06/{prerequisites.json,manifest.json,5a-identity-isolation.json,5b-fee-reconciliation.json,account-b-control.json,5c-concurrency.json,summary.md}`, `evidence/part06/dry-run/{dry-run-report.json,summary.md}`
+  - Docs & ledgers: `Docs/{CHALLENGE.md,PROGRESS.md,HANDOFF.md,DEPLOYMENTS.md}`, `Docs/evidence/README.md`
+- **Commands and actual results:**
+  - `pnpm typecheck; if ($LASTEXITCODE -eq 0) { pnpm build:sdk }; if ($LASTEXITCODE -eq 0) { pnpm test }` (`BypassSandbox: true`) -> exit 0 (`tsc --noEmit` & `tsc` clean; **`37/37`** Vitest tests passed across `7` test files, incl. `8/8` new `boundaryRunner.test.ts`).
+  - `pnpm verify:boundaries --check` (`BypassSandbox: true`) -> exit 0 (read-only live Atlantic RPC check at block `34711811`; `chainId 688689` `READY`, `SponsorRegistry` `READY`, `FaucetSponsor`/`TargetedSponsor` `READY`, missing BYOA A/B/C credentials, deployer key & live authorization `BLOCKED`).
+  - `pnpm verify:boundaries --dry-run` (`BypassSandbox: true`) -> exit 0 (`SIMULATED`; plan `A=2, B=1, 5C_slots=1`; output isolated in `evidence/part06/dry-run/dry-run-report.json`).
+  - `pnpm verify:boundaries --execute --case 5A` (`BypassSandbox: true`) -> exit 1 (`BLOCKED`; refused live broadcast without `--authorize-live --confirm-quota-plan`).
+  - `wsl --cd "d:\Light House\contracts" -- /home/Gijo/.foundry/bin/forge test --hardfork osaka --match-contract LighthouseSponsorTest -vv` (`BypassSandbox: true`) -> exit 0 (**`8/8`** sponsor 5A/5B/5C tests passed).
+  - `Test-Path .env` -> exit 0 (`False`; `.env` untouched).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS` / `SIMULATED`): `37/37` `@lighthouse/sdk` Vitest tests, `8/8` Foundry `LighthouseSponsorTest`, CLI `--dry-run`, CLI `--execute` safety gate.
+  - Live read-only (`ATLANTIC CONFIRMED`): `pnpm verify:boundaries --check` at Atlantic block `34711811`.
+  - Live boundary execution (`BLOCKED` / `NOT RUN`): 5A, 5B, Account B control, optional 5C, and custom LighthouseSponsor Atlantic run blocked pending BYOA A/B/C credentials in `.env`, confirmed address activation/quotas, independent deployer funds (if custom sponsor is used), and explicit `--authorize-live --confirm-quota-plan` approval.
+- **Public receipt links and evidence paths:**
+  - None broadcast (`BLOCKED`; `0` assigned quota used).
+  - Reports created: `evidence/part06/prerequisites.json`, `evidence/part06/summary.md`, `evidence/part06/manifest.json`, `evidence/part06/dry-run/dry-run-report.json`.
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS`): Reproducible `pnpm verify:boundaries` CLI (`--check`, `--dry-run`, `--execute` safety gate), BYOA config loader, prerequisite matrix, expected quota plan, duplicate & ambiguous tx protection, 5A/5B/B/5C collection & `(blockNumber, transactionIndex)` concurrency ordering, secret redaction, and targeted test coverage.
+  - Unmet (`BLOCKED`): Confirmed on-chain Atlantic 5A/5B boundary receipts, verified Account B control receipt, and protocol settlement logs.
+- **Security limitations:**
+  - Official `TargetedSponsor` / `FaucetSponsor` live activation/quota state cannot be asserted without the developer's registered A/B/C addresses in `.env`; if `allowanceOf` reverts on an external sponsor contract, quota checks honestly report `UNKNOWN` until organizer portal confirmation.
+- **Suggested commit:** `test: verify native sponsorship boundaries and account isolation`
+
+### Part 07 Record
+- **Part / date / status:** Part 07 / 2026-12-15 / `LOCAL PASS` (Typecheck, Vitest `4/4`, Production Next.js build, HTTP `200` across all 8 SSR routes & 3 APIs, live read-only `/api/network/status` `ATLANTIC CONFIRMED`; interactive Chrome DevTools browser verification `BLOCKED`)
+- **Changed files:**
+  - Workspace configs: `pnpm-workspace.yaml`, `package.json`, `web/{package.json,next.config.ts,tsconfig.json,postcss.config.mjs,tailwind.config.ts,vitest.config.ts,components.json,README.md}`
+  - Design system & brand SVGs: `web/app/globals.css`, `web/public/lighthouse-mark.svg`, `web/components/brand/LighthouseLogo.tsx`
+  - Centralized config, hooks, evidence & APIs: `web/config/lighthouse.ts`, `web/lib/utils.ts`, `web/lib/lighthouse/{types.ts,evidenceLoader.ts}`, `web/hooks/{usePasskeyCapabilities.ts,useWatchedWallet.ts,useNetworkStatus.ts}`, `web/app/api/{health,network/status,evidence}/route.ts`
+  - UI primitives & layout shell: `web/components/ui/{button,card,badge,input,separator,tabs,dialog,status-badge}.tsx`, `web/components/layout/{ThemeProvider,ThemeSwitcher,AppShell}.tsx`
+  - Route shells & all 8 App Router pages: `web/app/layout.tsx`, `web/app/{page.tsx,dashboard/page.tsx,wallet/page.tsx,agents/page.tsx,sponsorship/page.tsx,activity/page.tsx,security-lab/page.tsx,settings/page.tsx}`, `web/components/wallet/{PasskeyOnboardingShell,DashboardView,WalletView,ActivityView}.tsx`, `web/components/agents/AgentsShell.tsx`, `web/components/sponsorship/SponsorshipView.tsx`, `web/components/security/{SecurityLabView,SettingsView}.tsx`
+  - Tests & ledgers: `web/test/foundation.test.ts`, `Docs/{PROGRESS,HANDOFF,DEPLOYMENTS}.md`
+- **Commands and actual results:**
+  - `pnpm install` (`BypassSandbox: true`) -> exit 0 (installed Next `15.5.29`, React `19`, Tailwind `3.4`, Radix primitives, `lucide-react`, `next-themes`).
+  - `pnpm typecheck:web; if ($LASTEXITCODE -eq 0) { pnpm test:web }; if ($LASTEXITCODE -eq 0) { pnpm build:web }` (`BypassSandbox: true`) -> exit 0 (`tsc --noEmit` clean; `4/4` Vitest tests passed in `web/test/foundation.test.ts`; `next build` compiled all 8 routes & 3 API routes cleanly).
+  - Static secret scan on `web/.next/static` & `Test-Path .env` -> exit 0 (`CLEAN: 0 secret references in .next/static`; `.env` absent).
+  - `pnpm --filter @lighthouse/web start -p 3000` (`IsDaemon: true`, `BypassSandbox: true`) -> live SSR check returned HTTP `200` on `/`, `/dashboard`, `/wallet`, `/agents`, `/sponsorship`, `/activity`, `/security-lab`, `/settings`, `/api/health`, `/api/network/status` (block `34713761`), `/api/evidence`; daemon killed cleanly afterward.
+  - `browser` subagent -> `BLOCKED` (`Could not find DevToolsActivePort` at `C:\Users\gijop\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`).
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS`): `4/4` `foundation.test.ts` (SDK imports, config null-safety, address/GasKey draft validation, truthful evidence labels, zero private-key env vars / DB ORM scan), TypeScript typecheck, Next.js production build, static `.next` secret scan, all 8 SSR + 3 API HTTP `200` routes.
+  - Live read-only (`ATLANTIC CONFIRMED`): `/api/network/status` confirmed Atlantic chainId `688689` block `34713761`, `SponsorRegistry` unpaused, and official `FaucetSponsor`/`TargetedSponsor` locked balances without spending assigned quota.
+  - Interactive Chrome verification (`BLOCKED`): Chrome remote debugging (`chrome://inspect/#remote-debugging`) was not active on host.
+- **Public receipt links and evidence paths:**
+  - None broadcast (`0` assigned quota used; Part 07 is strictly read-only/foundation UI).
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS` + read-only `ATLANTIC CONFIRMED`): Database-free Next.js App Router frontend in `web/`, midnight-blue/cyan visual system, lightweight custom SVG branding, Dark/Light/System theme toggle, responsive sidebar + mobile navigation, all 8 routes rendering with HTTP `200` and honest `BLOCKED`/`NOT RUN`/`SIMULATED`/`LOCAL PASS`/`ATLANTIC CONFIRMED — read-only` badges, production build, and unit/security checks.
+  - Unmet / deferred (`BLOCKED` / future parts): Live Chrome DevTools interactive screenshot/viewport inspection (`BLOCKED` pending `chrome://inspect/#remote-debugging`); full passkey onboarding/relayer (Part 08), GasKey signing (Part 09), Security Lab actions (Part 10), AI agent (Part 11), and public hosting (Part 12).
+- **Security limitations:**
+  - No database, no server-side secrets, and zero private-key env var imports across `web/`.
+  - Custom `Lighthouse*` contract deployment addresses remain `null` until deployed, and passkey/GasKey execute controls are cleanly gated off until Parts 08–09.
+- **Suggested commit:** `feat: initialize database-free wallet frontend`

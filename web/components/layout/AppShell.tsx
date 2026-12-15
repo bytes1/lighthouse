@@ -1,0 +1,289 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import {
+  Activity,
+  Bot,
+  Fuel,
+  LayoutDashboard,
+  Menu,
+  Radio,
+  Settings,
+  ShieldCheck,
+  Wallet,
+  X
+} from "lucide-react";
+import { LighthouseLogo } from "@/components/brand/LighthouseLogo";
+import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useWatchedWallet } from "@/hooks/useWatchedWallet";
+import { cn, shortenAddress } from "@/lib/utils";
+
+interface NavGroup {
+  heading: string;
+  items: Array<{
+    href: string;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }>;
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    heading: "MAIN",
+    items: [
+      { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
+      { href: "/wallet", label: "Wallet", Icon: Wallet },
+      { href: "/activity", label: "Activity", Icon: Activity }
+    ]
+  },
+  {
+    heading: "AUTOMATION",
+    items: [
+      { href: "/agents", label: "Agents", Icon: Bot },
+      { href: "/sponsorship", label: "Sponsorship", Icon: Fuel }
+    ]
+  },
+  {
+    heading: "SYSTEM",
+    items: [
+      { href: "/security-lab", label: "Security Lab", Icon: ShieldCheck },
+      { href: "/settings", label: "Settings", Icon: Settings }
+    ]
+  }
+];
+
+const MOBILE_BAR_ITEMS = [
+  { href: "/dashboard", label: "Overview", Icon: LayoutDashboard },
+  { href: "/wallet", label: "Wallet", Icon: Wallet },
+  { href: "/agents", label: "Agents", Icon: Bot },
+  { href: "/security-lab", label: "Security", Icon: ShieldCheck },
+  { href: "/settings", label: "Settings", Icon: Settings }
+];
+
+function SidebarContent({
+  pathname,
+  onNavigate,
+  rpcReachable,
+  blockNumber
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+  rpcReachable: boolean | undefined;
+  blockNumber: string | null | undefined;
+}) {
+  return (
+    <div className="flex h-full flex-col justify-between px-4 py-5">
+      <div className="space-y-6">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <LighthouseLogo />
+        </Link>
+
+        <nav aria-label="Primary navigation" className="space-y-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="space-y-1.5">
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                {group.heading}
+              </p>
+              <div className="space-y-1">
+                {group.items.map(({ href, label, Icon }) => {
+                  const active = pathname === href || pathname.startsWith(`${href}/`);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={onNavigate}
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        active
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      <div className="space-y-3 pt-4">
+        <Separator />
+        <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-foreground">Pharos Atlantic</span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 font-mono text-[11px]",
+                rpcReachable ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  rpcReachable ? "bg-emerald-500" : "bg-amber-500"
+                )}
+              />
+              {rpcReachable ? "688689" : "Offline"}
+            </span>
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+            {blockNumber ? `Block #${blockNumber}` : "Read-only RPC"}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({
+  title,
+  subtitle,
+  children
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const { watchedAddress } = useWatchedWallet();
+  const { data: network } = useNetworkStatus(watchedAddress);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
+      <div className="mx-auto flex min-h-screen max-w-[1680px]">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-64 shrink-0 border-r border-border/70 bg-card/60 backdrop-blur-md lg:block">
+          <div className="sticky top-0 h-screen">
+            <SidebarContent
+              pathname={pathname}
+              rpcReachable={network?.rpcReachable}
+              blockNumber={network?.blockNumber}
+            />
+          </div>
+        </aside>
+
+        {/* Main Column */}
+        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-6">
+          {/* Header Bar */}
+          <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {/* Mobile Menu Drawer */}
+                <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+                  <DialogPrimitive.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Open navigation menu"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-accent lg:hidden"
+                    >
+                      <Menu className="h-4 w-4" />
+                    </button>
+                  </DialogPrimitive.Trigger>
+                  <DialogPrimitive.Portal>
+                    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm lg:hidden" />
+                    <DialogPrimitive.Content
+                      aria-label="Mobile navigation"
+                      className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-card shadow-2xl lg:hidden"
+                    >
+                      <DialogPrimitive.Title className="sr-only">
+                        Navigation Menu
+                      </DialogPrimitive.Title>
+                      <DialogPrimitive.Close
+                        aria-label="Close navigation menu"
+                        className="absolute right-3 top-4 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <X className="h-4 w-4" />
+                      </DialogPrimitive.Close>
+                      <SidebarContent
+                        pathname={pathname}
+                        onNavigate={() => setMobileOpen(false)}
+                        rpcReachable={network?.rpcReachable}
+                        blockNumber={network?.blockNumber}
+                      />
+                    </DialogPrimitive.Content>
+                  </DialogPrimitive.Portal>
+                </DialogPrimitive.Root>
+
+                <div>
+                  <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="hidden text-xs text-muted-foreground sm:block">{subtitle}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Link
+                  href="/settings"
+                  className="hidden items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-mono text-foreground transition-colors hover:border-primary/50 sm:inline-flex"
+                >
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      watchedAddress ? "bg-primary" : "bg-muted-foreground/50"
+                    )}
+                  />
+                  <span>
+                    {watchedAddress ? shortenAddress(watchedAddress) : "No Wallet Connected"}
+                  </span>
+                </Link>
+
+                <Badge variant="outline" className="hidden gap-1.5 md:inline-flex">
+                  <Radio className="h-3 w-3 text-primary" aria-hidden="true" />
+                  <span>{network?.rpcReachable ? "Atlantic Read-Only" : "Checking RPC"}</span>
+                </Badge>
+
+                <ThemeSwitcher />
+              </div>
+            </div>
+          </header>
+
+          {/* Route Workspace */}
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        </div>
+      </div>
+
+      {/* Mobile Bottom Quick Nav */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card/95 px-1 py-1.5 backdrop-blur-md lg:hidden"
+      >
+        {MOBILE_BAR_ITEMS.map(({ href, label, Icon }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition-colors",
+                active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

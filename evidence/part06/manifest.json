@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "network": "Pharos Atlantic Testnet",
+  "chainId": "688689",
+  "sponsorAddress": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+  "sponsorMode": "OFFICIAL_CHALLENGE",
+  "updatedAt": "2026-12-15T15:02:52.416Z",
+  "cases": {
+    "5A": {
+      "caseId": "5A",
+      "status": "NOT_RUN",
+      "updatedAt": "2026-12-15T15:02:52.416Z"
+    },
+    "5B": {
+      "caseId": "5B",
+      "status": "NOT_RUN",
+      "updatedAt": "2026-12-15T15:02:52.416Z"
+    },
+    "B": {
+      "caseId": "B",
+      "status": "NOT_RUN",
+      "updatedAt": "2026-12-15T15:02:52.416Z"
+    },
+    "5C": {
+      "caseId": "5C",
+      "status": "NOT_RUN",
+      "updatedAt": "2026-12-15T15:02:52.416Z"
+    }
+  },
+  "steps": {}
+}

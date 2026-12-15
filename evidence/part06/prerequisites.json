@@ -1,0 +1,154 @@
+{
+  "provenance": "ON_CHAIN_READ_ONLY_CHECK",
+  "prerequisites": {
+    "overallStatus": "BLOCKED",
+    "readyForOfficialLiveExecution": false,
+    "readyForCustomSponsorLive": false,
+    "checkedAt": "2026-12-15T15:06:23.007Z",
+    "rpcUrl": "https://atlantic.dplabs-internal.com",
+    "chainId": "688689",
+    "blockNumber": "34711811",
+    "items": [
+      {
+        "id": "atlantic_chain_id",
+        "title": "Atlantic Chain ID 688689",
+        "status": "READY",
+        "detail": "Connected RPC verified chainId 688689 at block 34711811"
+      },
+      {
+        "id": "sponsor_registry_config",
+        "title": "SponsorRegistry Configuration",
+        "status": "READY",
+        "detail": "SponsorRegistry 0x6971878D08a820dCd2ac83a879752788aDE4F6C5 active (paused=false, cfg=0x3100000000000000000000000000000000000000)",
+        "evidence": {
+          "registryAddress": "0x6971878D08a820dCd2ac83a879752788aDE4F6C5",
+          "cfgAddress": "0x3100000000000000000000000000000000000000"
+        }
+      },
+      {
+        "id": "official_sponsors",
+        "title": "Official Sponsor Addresses",
+        "status": "READY",
+        "detail": "FaucetSponsor (0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356, locked=999949884058000000000 wei) & TargetedSponsor (0x78e4F60a08118F57b63f063bAC296cC38a4adA66, locked=999996891599000000000 wei)",
+        "evidence": {
+          "faucetSponsor": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+          "faucetLockedWei": "999949884058000000000",
+          "targetedSponsor": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+          "targetedLockedWei": "999996891599000000000"
+        }
+      },
+      {
+        "id": "official_quickstart_and_starter",
+        "title": "Official Quickstart & Starter Implementation",
+        "status": "UNKNOWN",
+        "detail": "STARTER_REVISION not configured; official Quickstart/starter reference pending organizer verification"
+      },
+      {
+        "id": "registered_accounts_abc",
+        "title": "Registered Account A, B and C Addresses (BYOA)",
+        "status": "BLOCKED",
+        "detail": "Missing or non-distinct ACCOUNT_A_ADDRESS / ACCOUNT_B_ADDRESS / ACCOUNT_C_ADDRESS (or *_PRIVATE_KEY) in environment"
+      },
+      {
+        "id": "address_activation_status",
+        "title": "Address Activation Status",
+        "status": "BLOCKED",
+        "detail": "Cannot probe address activation until Account A, B, and C addresses are configured"
+      },
+      {
+        "id": "account_balances",
+        "title": "Available Account Balances",
+        "status": "BLOCKED",
+        "detail": "Cannot query balances until Account A, B, and C addresses are configured"
+      },
+      {
+        "id": "assigned_sponsorship_quotas",
+        "title": "Assigned Sponsorship Quotas (A/B/C)",
+        "status": "BLOCKED",
+        "detail": "Cannot verify quotas until Account A, B, and C addresses are configured"
+      },
+      {
+        "id": "custom_sponsor_water_level_w",
+        "title": "Custom Sponsor Water Level W",
+        "status": "UNKNOWN",
+        "detail": "WATER_LEVEL_W_WEI and LIGHTHOUSE_SPONSOR_ADDRESS not configured (custom sponsor remains optional/BLOCKED)"
+      },
+      {
+        "id": "independent_deployer_account",
+        "title": "Independently Funded Deployer Account",
+        "status": "BLOCKED",
+        "detail": "DEPLOYER_PRIVATE_KEY (or DEV_SENDER_PRIVATE_KEY) not configured"
+      },
+      {
+        "id": "explicit_live_authorization",
+        "title": "Explicit Live Execution Authorization",
+        "status": "BLOCKED",
+        "detail": "Live broadcast disabled (pass --authorize-live --confirm-quota-plan only after approving quota budget)"
+      }
+    ],
+    "missingPrerequisites": [
+      "Set distinct registered Account A, B, and C addresses (and signing keys for --execute)",
+      "Configure independent DEPLOYER_PRIVATE_KEY for custom deployment",
+      "Explicit live authorization (--authorize-live --confirm-quota-plan)"
+    ],
+    "recommendedCommands": [
+      "pnpm verify:boundaries --check",
+      "pnpm verify:boundaries --dry-run",
+      "pnpm verify:boundaries --execute --case 5A --authorize-live --confirm-quota-plan",
+      "pnpm verify:boundaries --execute --case 5B --authorize-live --confirm-quota-plan",
+      "pnpm verify:boundaries --execute --case B --authorize-live --confirm-quota-plan"
+    ]
+  },
+  "executionPlan": {
+    "cases": [
+      {
+        "caseId": "5A",
+        "required": true,
+        "description": "Account C submits 0x53 request with Account A identity encoded in payerData; assert A quota/balance untouched.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 1,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 1
+      },
+      {
+        "caseId": "5B",
+        "required": true,
+        "description": "Interleaved sequence: Account A sponsored tx, direct self-paid willPay tx, rejected request, and optional app revert; reconcile balances, receipts & logs.",
+        "expectedAccountAQuotaCost": 2,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 1,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 4
+      },
+      {
+        "caseId": "B",
+        "required": true,
+        "description": "Account B independent sponsored control transaction after Account A boundary activity.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 1,
+        "expectedAccountCQuotaCost": 0,
+        "expectedConcurrencyPoolSlotCost": 0,
+        "estimatedTxCount": 1
+      },
+      {
+        "caseId": "5C",
+        "required": false,
+        "description": "Bonus concurrency test: two competing 0x53 requests broadcast once concurrently against 1-slot concurrency micro-pool.",
+        "expectedAccountAQuotaCost": 0,
+        "expectedAccountBQuotaCost": 0,
+        "expectedAccountCQuotaCost": 0,
+        "expectedConcurrencyPoolSlotCost": 1,
+        "estimatedTxCount": 2
+      }
+    ],
+    "totalExpectedAccountAQuotaCost": 2,
+    "totalExpectedAccountBQuotaCost": 1,
+    "totalExpectedConcurrencyPoolSlotCost": 1,
+    "preservesAccountBControl": true,
+    "warnings": [
+      "Assigned A/B/C quotas have no resets or top-ups; NEVER consume quotas on retries, warmups, or debug probes.",
+      "Always preserve at least 1 Account B sponsored tx slot before executing 5A/5B."
+    ]
+  }
+}
