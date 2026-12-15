@@ -1,26 +1,29 @@
 # @lighthouse/web
 
-Lighthouse frontend foundation (**Part 07**) built with Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui primitives, Lucide icons, `next-themes`, and `@lighthouse/sdk`.
+Lighthouse Passkey Smart Wallet frontend (**Parts 07–08**) built with Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui primitives, Lucide icons, `next-themes`, `qrcode`, and `@lighthouse/sdk`.
 
 **Tagline:** *Secure your assets. Empower your agents.*
 
 ## Architecture Highlights
-- **Database-free MVP:** No NeonDB, Prisma, Drizzle, or server-side sessions. Public wallet preferences and theme state stay locally in browser `localStorage` (`lighthouse-theme`, `lighthouse.watchedWallet`).
-- **Centralized Read-Only Config:** `config/lighthouse.ts` pulls Pharos Atlantic constants from `@lighthouse/sdk` and strictly keeps undeployed custom contracts as `null` until configured via `NEXT_PUBLIC_LIGHTHOUSE_*`.
-- **Server-Isolated Evidence & Health APIs:**
-  - `GET /api/health` — readiness & stateless status (`database: "none"`)
-  - `GET /api/network/status` — live read-only Atlantic RPC & `SponsorRegistry` check (plus optional `?wallet=0x...` read-only balance/code lookup)
-  - `GET /api/evidence` — sanitized committed evidence from `../evidence/` (`redactForReport` applied server-side; synthetic dry-runs separated from Atlantic receipts)
+- **Database-free MVP:** No NeonDB, Prisma, Drizzle, or server-side sessions. Public wallet metadata (`lighthouse.passkeyWallet.v1`), UI session lock TTL (`sessionStorage`), tx activity (`lighthouse.txActivity.v1`), and theme (`lighthouse-theme`) live locally in browser storage. Exporting wallet metadata preserves public coordinates/salt ONLY and does NOT back up the passkey private key.
+- **Browser WebAuthn (ES256 P-256):** Real `navigator.credentials.create()` and `navigator.credentials.get()` ceremonies in secure context, extracting SPKI P-256 `(qx, qy)` coordinates and encoding low-`s` assertions matching `WebAuthnVerifier.sol` / Pharos EIP-7951 (`0x100`).
+- **Restricted Server-Side Relayer (`lib/server/relayer.ts`):** Disabled by default (`RELAYER_ENABLED=false`). When enabled with server-only `RELAYER_PRIVATE_KEY`, validates chain ID, trusted factory, deployed wallet state, `NATIVE_TRANSFER`/`ERC20_TRANSFER` bounds, nonce, deadline, `allowedRelayer`, on-chain EIP-712 digest parity, `eth_call` simulation, CSRF origin, payload limits, and per-instance rate limiting (note: in-memory rate limits are NOT durable multi-instance safeguards on serverless hosts).
+- **Stateless APIs:**
+  - `GET /api/health` — readiness & `database: "none"`
+  - `GET /api/network/status` — live read-only Atlantic RPC & `SponsorRegistry` check
+  - `GET /api/evidence` — sanitized committed `evidence/` payload
+  - `GET /api/wallet/state` — factory prediction verification, bytecode/owner checks, native PHRS & ERC-20 `bigint` balances, and relayer public status
+  - `POST /api/relay/deploy`, `POST /api/relay/execute`, `GET /api/relay/status` — gated relayer endpoints
 
 ## Routes
-- `/` — Passkey Onboarding Entry & Browser Capability Shell (Part 08 executes passkey create/sign-in)
-- `/dashboard` — Wallet Overview (balances, GasKey summary, activity empty state, Atlantic status)
-- `/wallet` — Assets & Wallet Operation Preview (Part 08 owner relay gated)
-- `/agents` — Unified GasKey Management Directory & Draft Scope Validation (Part 09 signing gated)
+- `/` — Passkey Wallet Onboarding, Sign-In, Metadata Import & Capability Check
+- `/dashboard` — Smart Account Overview, Balances (`bigint`), Receive QR & Activity
+- `/wallet` — Deterministic CREATE2 Status, Receive QR, Pure-BigInt Send, EIP-712 Review & Passkey Approval
+- `/agents` — Unified GasKey Directory & Draft Scope Validation (signing activates in Part 09)
 - `/sponsorship` — Live Atlantic `SponsorRegistry` & Official Pools (`ATLANTIC CONFIRMED — read-only`)
-- `/activity` — Reconciled Activity Filter Shell
+- `/activity` — Submitted Lighthouse Transaction History & Fee Payer Attribution
 - `/security-lab` — Truthful Evidence Ledger (`LOCAL PASS`, `ATLANTIC CONFIRMED — read-only`, `SIMULATED`, `BLOCKED`, `NOT RUN`)
-- `/settings` — Theme Switcher (`Dark`, `Light`, `System`), Watched Public Account, Config Registry
+- `/settings` — Theme Switcher, Passkey Session Lock/Unlock, Metadata Export/Import, Forget Wallet & Disclosed MVP Limits
 
 ## Scripts & Environment
 Run from repository root:
@@ -29,14 +32,17 @@ pnpm dev:web
 pnpm typecheck:web
 pnpm test:web
 pnpm build:web
+pnpm --filter @lighthouse/web test:e2e   # Requires running server on http://localhost:3000 + local Chrome
 ```
 
-Optional public environment variables (never store private keys in `NEXT_PUBLIC_*`):
-- `NEXT_PUBLIC_PHAROS_RPC_URL`
-- `NEXT_PUBLIC_PHAROS_EXPLORER_URL`
-- `NEXT_PUBLIC_LIGHTHOUSE_WEBAUTHN_VERIFIER`
-- `NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY`
-- `NEXT_PUBLIC_LIGHTHOUSE_GASKEY_REGISTRY`
-- `NEXT_PUBLIC_LIGHTHOUSE_SPONSOR`
-- `NEXT_PUBLIC_LIGHTHOUSE_MOCK_USDC`
-- `NEXT_PUBLIC_LIGHTHOUSE_DEMO_SWAP`
+Server-only environment variables (never expose in `NEXT_PUBLIC_*` or client code):
+- `RELAYER_ENABLED=false` (set `"true"` only for authorized runs)
+- `RELAYER_PRIVATE_KEY=`
+- `RELAYER_AUTH_TOKEN=` (optional shared `x-relayer-token` header)
+- `RELAYER_SPONSOR_ADDRESS=` (optional native `0x53` sponsor target)
+
+Public client variables (null/undeployed until Atlantic contracts deploy):
+- `NEXT_PUBLIC_PHAROS_RPC_URL`, `NEXT_PUBLIC_PHAROS_EXPLORER_URL`
+- `NEXT_PUBLIC_LIGHTHOUSE_WEBAUTHN_VERIFIER`, `NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY`
+- `NEXT_PUBLIC_LIGHTHOUSE_GASKEY_REGISTRY`, `NEXT_PUBLIC_LIGHTHOUSE_SPONSOR`
+- `NEXT_PUBLIC_LIGHTHOUSE_MOCK_USDC`, `NEXT_PUBLIC_LIGHTHOUSE_DEMO_SWAP`

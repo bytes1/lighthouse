@@ -11,7 +11,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 05 | BLOCKED (LOCAL PASS + READ-ONLY CLI ATLANTIC CONFIRMED; LIVE 0x53 TX BLOCKED) | `@lighthouse/sdk` 29/29 Vitest (`LOCAL PASS`), `tsc` build clean, Foundry 50/50 regression (`LOCAL PASS`), `gaskey:decode` (`LOCAL PASS`), `gaskey:pool-monitor` (`ATLANTIC CONFIRMED` read-only at block `34710481`); live `0x53` submission & assigned A/B/C execution `BLOCKED` |
 | 06 | BLOCKED (TOOLING & LOCAL TESTS PASS + READ-ONLY CHECK ATLANTIC CONFIRMED; LIVE 5A/5B/B/5C BLOCKED) | `verify:boundaries` CLI (`--check`, `--dry-run`, `--execute` safety gate), `boundaries.ts` (`37/37` SDK Vitest `LOCAL PASS`, `8/8` `LighthouseSponsorTest` `LOCAL PASS`), `evidence/part06/prerequisites.json` (`ATLANTIC CONFIRMED` at block `34711811` + missing BYOA creds/activation `BLOCKED`), `evidence/part06/dry-run/dry-run-report.json` (`SIMULATED`); `0` assigned quota consumed |
 | 07 | LOCAL PASS (BUILD + TESTS + SSR + READ-ONLY ATLANTIC API CONFIRMED; INTERACTIVE CHROME CHECK BLOCKED) | `web/` Next.js 15.5.29 App Router + TypeScript + Tailwind + shadcn/ui + `next-themes`, 8 routes & 3 stateless API routes (`database: "none"`), `typecheck`/`vitest` `4/4`/`next build` (`LOCAL PASS`), HTTP `200` on all 8 routes + live `/api/network/status` at block `34713761` (`ATLANTIC CONFIRMED — read-only`), zero `.next/static` secret exposure; headless Chrome DevTools check `BLOCKED` (`DevToolsActivePort` absent) |
-| 08 | NOT RUN | Owner experience |
+| 08 | LOCAL PASS (WEBAUTHN VIRTUAL AUTHENTICATOR + RELAYER TESTS + BUILD PASS; LIVE ATLANTIC DEPLOY & PHYSICAL BIOMETRIC TX BLOCKED) | SDK `passkeyWallet.ts` browser-safe (`37/37` Vitest `LOCAL PASS`), `@lighthouse/web` `9/9` Vitest (`LOCAL PASS`), `next build` clean, Playwright Chrome Virtual WebAuthn E2E pass (`consoleErrors=0`, `360/768/1440/1920`, theme reload persistence, P-256 create + EIP-712 send review & passkey sig); live Atlantic wallet deploy/relay & physical Windows Hello/TouchID `BLOCKED` |
 | 09 | NOT RUN | GasKey management |
 | 10 | NOT RUN | Sponsor dashboard and Security Lab |
 | 11 | NOT RUN | Autonomous agent |
@@ -217,3 +217,31 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
   - No database, no server-side secrets, and zero private-key env var imports across `web/`.
   - Custom `Lighthouse*` contract deployment addresses remain `null` until deployed, and passkey/GasKey execute controls are cleanly gated off until Parts 08–09.
 - **Suggested commit:** `feat: initialize database-free wallet frontend`
+
+### Part 08 Record
+- **Part / date / status:** Part 08 / 2026-12-15 / `BLOCKED` (`LOCAL PASS` + `VIRTUAL_WEBAUTHN_AUTHENTICATOR` E2E; live Atlantic deployment, live owner transfer & physical hardware biometric device verification `BLOCKED`)
+- **Changed files:**
+  - Browser-safe SDK fix: `packages/sdk/src/passkeyWallet.ts` (replaced Node `Buffer` calls in `encodeBase64Url` and `parseSpkiP256PublicKey` with pure `Uint8Array` helpers)
+  - Web package & dependencies: `web/package.json`, `pnpm-lock.yaml` (added `qrcode`, `@types/qrcode`, `playwright-core`, `test:e2e`)
+  - Client stores, amounts & WebAuthn: `web/lib/lighthouse/{amounts,walletStore,activityStore,webauthnClient}.ts`, `web/hooks/usePasskeyWallet.ts`
+  - Server-side relayer & APIs: `web/lib/server/relayer.ts`, `web/app/api/wallet/state/route.ts`, `web/app/api/relay/{deploy,execute,status}/route.ts`
+  - Upgraded UI & layout: `web/app/layout.tsx`, `web/components/layout/AppShell.tsx`, `web/components/wallet/{ReceiveQrCode,PasskeyOnboardingShell,DashboardView,WalletView,ActivityView}.tsx`, `web/components/security/SettingsView.tsx`
+  - Tests & E2E script: `web/test/foundation.test.ts`, `web/test/passkeyWalletFlow.test.ts`, `web/scripts/e2e-webauthn.mjs`
+  - Docs & ledgers: `Docs/{PROGRESS,HANDOFF,DEPLOYMENTS,SECURITY}.md`, `web/README.md`
+- **Commands and actual results:**
+  - `pnpm install; if ($LASTEXITCODE -eq 0) { pnpm build:sdk }; if ($LASTEXITCODE -eq 0) { pnpm test:sdk }` (`BypassSandbox: true`) -> exit 0 (`37/37` SDK Vitest tests pass).
+  - `pnpm typecheck:web; if ($LASTEXITCODE -eq 0) { pnpm test:web }; if ($LASTEXITCODE -eq 0) { pnpm build:web }` (`BypassSandbox: true`) -> exit 0 (`tsc --noEmit` clean; `9/9` web Vitest tests pass across `foundation.test.ts` & `passkeyWalletFlow.test.ts`; `next build` compiled cleanly).
+  - Static secret scan on `web/.next/static` & `Test-Path .env` -> exit 0 (`CLEAN: 0 secret references in .next/static`; `.env` absent).
+  - `pnpm --filter @lighthouse/web start -p 3000` (`IsDaemon: true`) + `pnpm --filter @lighthouse/web test:e2e` (`BypassSandbox: true`) -> exit 0 (`LOCAL PASS (VIRTUAL_WEBAUTHN_AUTHENTICATOR)`, `consoleErrorsCount: 0`, `pageErrorsCount: 0`, verified `/`, `/dashboard`, `/wallet`, `/agents`, `/sponsorship`, `/activity`, `/security-lab`, `/settings`, viewports `360/768/1440/1920`, Dark/Light reload persistence, passkey registration, passkey sign-in, EIP-712 send review + operation-bound P-256 passkey signature capture, metadata export, lock UI). Server killed cleanly afterward.
+- **Local tests / live tests / skipped tests:**
+  - Local (`LOCAL PASS`): `37/37` SDK Vitest, `9/9` `@lighthouse/web` Vitest (pure-`bigint` math, P-256 SPKI parsing, DER low-`s` decoding, CREATE2 prediction, metadata export/import & tampering checks, relayer security gates & validation checks), Playwright Chromium + CDP Virtual WebAuthn Authenticator E2E.
+  - Physical Hardware WebAuthn & Live Atlantic Owner Relay (`BLOCKED` / `NOT RUN`): Physical Windows Hello / TouchID / YubiKey prompt not run in headless Chrome; live Atlantic `Deploy` & `executeWithPasskey` transfers blocked pending deployed `LighthouseWalletFactory`, funded `RELAYER_PRIVATE_KEY`, and `RELAYER_ENABLED=true` authorization (0 assigned A/B/C quota used).
+- **Public receipt links and evidence paths:**
+  - None broadcast (`0` assigned quota used). Browser screenshots saved in conversation artifacts (`part08-landing-1440.png`, `part08-dashboard-1440.png`, `part08-wallet-1440.png`, `part08-settings-light-1440.png`, `part08-mobile-360.png`).
+- **Acceptance criteria met / unmet:**
+  - Met (`LOCAL PASS` + Virtual Authenticator): Browser passkey registration/assertion, P-256 coordinate validation, honest `WALLET NOT DEPLOYED` vs deterministic CREATE2 handling, pure-`bigint` token inputs, Receive QR, metadata export/import/lock/forget, EIP-712 review & signature capture, server relayer validation & disabled-by-default safeguards, and full Playwright E2E pass.
+  - Unmet (`BLOCKED`): Deployed Atlantic wallet + live relayed owner transfer receipt; physical biometric device test.
+- **Security limitations:**
+  - Per-instance in-memory rate limiting in `web/lib/server/relayer.ts` is not a durable multi-instance safeguard on serverless platforms like Vercel.
+  - Metadata JSON export does NOT back up passkey private keys; passkey recovery and ownership rotation remain unsupported in MVP.
+- **Suggested commit:** `feat: implement passkey onboarding and wallet operations`

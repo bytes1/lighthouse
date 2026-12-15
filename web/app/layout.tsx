@@ -5,7 +5,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Lighthouse — Secure your assets. Empower your agents.",
   description:
-    "Passkey-controlled Pharos smart wallet and unified secp256k1 GasKey architecture with native 0x53 sponsorship verification."
+    "Passkey-controlled Pharos smart wallet and unified secp256k1 GasKey architecture with native 0x53 sponsorship verification.",
+  icons: {
+    icon: "/lighthouse-mark.svg",
+    shortcut: "/lighthouse-mark.svg"
+  }
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

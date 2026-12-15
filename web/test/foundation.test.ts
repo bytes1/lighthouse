@@ -113,9 +113,13 @@ describe("Lighthouse web foundation (Part 07)", () => {
     ];
 
     for (const file of files) {
-      if (file.endsWith("foundation.test.ts")) continue;
+      if (file.endsWith("foundation.test.ts") || file.endsWith("passkeyWalletFlow.test.ts")) {
+        continue;
+      }
+      const isServerRelayer = file.includes(`${path.sep}lib${path.sep}server${path.sep}`);
       const src = readFileSync(file, "utf8");
       for (const token of forbidden) {
+        if (token === "RELAYER_PRIVATE_KEY" && isServerRelayer) continue;
         expect(src, `${token} should not appear in ${file}`).not.toContain(token);
       }
     }

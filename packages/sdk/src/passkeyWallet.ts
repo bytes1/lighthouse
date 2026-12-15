@@ -155,13 +155,24 @@ export function computeRpIdHash(rpId: string): Hex {
   return sha256(toHex(rpId));
 }
 
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
 export function encodeBase64Url(input: Uint8Array | Hex): string {
   const bytes = toBytes(input, "base64url input");
-  return Buffer.from(bytes)
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
+  let base64 = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1] : 0;
+    const b2 = has2 ? bytes[i + 2] : 0;
+    const triplet = (b0 << 16) | (b1 << 8) | b2;
+    base64 += BASE64_ALPHABET[(triplet >> 18) & 0x3f];
+    base64 += BASE64_ALPHABET[(triplet >> 12) & 0x3f];
+    base64 += has1 ? BASE64_ALPHABET[(triplet >> 6) & 0x3f] : "=";
+    base64 += has2 ? BASE64_ALPHABET[triplet & 0x3f] : "=";
+  }
+  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 export function computeWalletSalt(config: WalletIdentityConfig): Hex {
@@ -428,7 +439,7 @@ export function parseSpkiP256PublicKey(spki: Uint8Array | Hex): { qx: Hex; qy: H
   if (bytes.length !== 91) {
     throw new Error(`Expected 91-byte P-256 SPKI DER, got ${bytes.length} bytes`);
   }
-  const prefixHex = Buffer.from(bytes.subarray(0, 26)).toString("hex");
+  const prefixHex = bytesToHex(bytes.subarray(0, 26)).slice(2).toLowerCase();
   if (prefixHex !== P256_SPKI_PREFIX_HEX || bytes[26] !== 0x04) {
     throw new Error("Invalid P-256 SPKI header or uncompressed point marker");
   }

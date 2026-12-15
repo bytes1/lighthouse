@@ -2,7 +2,27 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Fingerprint, ShieldAlert, Wallet } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Fingerprint,
+  Fuel,
+  Rocket,
+  ShieldAlert,
+  ShieldCheck
+} from "lucide-react";
+import { type Address, type Hex, isAddress, getAddress } from "viem";
+import {
+  buildErc20TransferOperation,
+  buildNativeTransferOperation,
+  computeOwnerOperationDigest,
+  type OwnerOperation,
+  type WebAuthnAssertion,
+  ZERO_ADDRESS
+} from "@lighthouse/sdk";
+import { ReceiveQrCode } from "@/components/wallet/ReceiveQrCode";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,205 +33,546 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { usePasskeyCapabilities } from "@/hooks/usePasskeyCapabilities";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
-import { formatWeiToPhrs, validateAddressInput } from "@/lib/utils";
+import { feePayerStatusLabel } from "@/lib/lighthouse/activityStore";
+import { formatTokenAmountFromBigInt, parseTokenAmountToBigInt } from "@/lib/lighthouse/amounts";
+import {
+  authenticateBrowserPasskey,
+  formatWebAuthnError
+} from "@/lib/lighthouse/webauthnClient";
+
+interface PreparedTxReview {
+  assetSymbol: "PHRS" | "MockUSDC";
+  recipient: Address;
+  amountRaw: bigint;
+  decimals: number;
+  op: OwnerOperation;
+  operationDigest: Hex;
+}
 
 export function WalletView() {
   const { watchedAddress } = useWatchedWallet();
-  const { data: network } = useNetworkStatus(watchedAddress);
-  const caps = usePasskeyCapabilities();
+  const {
+    metadata,
+    chainState,
+    loadingChainState,
+    refreshChainState,
+    recordActivity
+  } = usePasskeyWallet();
 
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("");
-  const [validationMsg, setValidationMsg] = useState<string | null>(null);
+  const activeAddress = metadata?.walletAddress ?? watchedAddress;
+  const deployed = Boolean(chainState?.wallet.deployed);
+  const relayerEnabled = Boolean(chainState?.relayer.enabled && chainState?.relayer.configured);
+  const factoryConfigured = Boolean(chainState?.factory.configured);
 
-  const customDeployed = hasCustomLighthouseDeployment();
+  const [assetKind, setAssetKind] = useState<"PHRS" | "MockUSDC">("PHRS");
+  const [recipientInput, setRecipientInput] = useState("");
+  const [amountInput, setAmountInput] = useState("");
+  const [copied, setCopied] = useState(false);
 
-  function handleValidateTransfer(e: React.FormEvent) {
+  const [review, setReview] = useState<PreparedTxReview | null>(null);
+  const [signedAssertion, setSignedAssertion] = useState<WebAuthnAssertion | null>(null);
+  const [txNotice, setTxNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const nativeBalanceRaw = chainState?.wallet.nativeBalanceWei ?? null;
+  const erc20Info = chainState?.wallet.erc20;
+
+  function handleCopy() {
+    if (!activeAddress) return;
+    navigator.clipboard?.writeText(activeAddress).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  async function handleDeployWallet() {
+    if (!metadata || !factoryConfigured || !relayerEnabled) return;
+    setBusy(true);
+    setTxNotice(null);
+    try {
+      const res = await fetch("/api/relay/deploy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
+          factoryAddress: LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory,
+          ownerPubKeyX: metadata.ownerPubKeyX,
+          ownerPubKeyY: metadata.ownerPubKeyY,
+          rpIdHash: metadata.rpIdHash,
+          allowedOrigin: metadata.allowedOrigin,
+          userSalt: metadata.userSalt,
+          preferSponsored: Boolean(chainState?.relayer.sponsorshipEligible)
+        })
+      });
+      const json = (await res.json()) as {
+        txHash?: Hex;
+        walletAddress?: Address;
+        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        explorerUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.txHash) {
+        setTxNotice({ ok: false, text: json.error ?? "Deployment relay rejected." });
+        return;
+      }
+
+      recordActivity({
+        id: json.txHash,
+        txHash: json.txHash,
+        kind: "DEPLOY_WALLET",
+        walletAddress: json.walletAddress ?? activeAddress ?? null,
+        tokenSymbol: "PHRS",
+        tokenAddress: null,
+        amountRaw: "0",
+        decimals: 18,
+        recipient: json.walletAddress ?? activeAddress ?? null,
+        status: "PENDING",
+        feePayerStatus: json.feePayerStatus ?? "RELAYER_FUNDED",
+        actualFeeWei: null,
+        blockNumber: null,
+        explorerUrl: json.explorerUrl ?? null,
+        submittedAt: new Date().toISOString()
+      });
+
+      setTxNotice({
+        ok: true,
+        text: `Wallet deployment relayed (${json.txHash}). Check Activity for confirmation.`
+      });
+      await refreshChainState();
+    } catch (err) {
+      setTxNotice({
+        ok: false,
+        text: err instanceof Error ? err.message : "Failed deploying wallet"
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleReviewTransaction(e: React.FormEvent) {
     e.preventDefault();
-    const addr = validateAddressInput(recipient);
-    if (!addr.valid) {
-      setValidationMsg(addr.error ?? "Invalid recipient");
+    setTxNotice(null);
+    setSignedAssertion(null);
+
+    if (!isAddress(recipientInput.trim(), { strict: false })) {
+      setReview(null);
+      setTxNotice({ ok: false, text: "Enter a valid EVM recipient address." });
       return;
     }
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setValidationMsg("Amount must be greater than zero.");
+    const normalizedRecipient = getAddress(recipientInput.trim());
+
+    const decimals = assetKind === "PHRS" ? 18 : (erc20Info?.decimals ?? 6);
+    const parsedAmount = parseTokenAmountToBigInt(amountInput, decimals);
+    if (!parsedAmount.ok || !parsedAmount.value) {
+      setReview(null);
+      setTxNotice({ ok: false, text: parsedAmount.error ?? "Invalid transfer amount." });
       return;
     }
-    setValidationMsg(
-      `Validated draft transfer of ${amount} PHRS to ${addr.normalized}. Execution requires Part 08 passkey ceremony & relayer.`
+
+    const availableRaw =
+      assetKind === "PHRS" ? nativeBalanceRaw : (erc20Info?.balanceRaw ?? null);
+    if (availableRaw !== null && parsedAmount.value > BigInt(availableRaw)) {
+      setReview(null);
+      setTxNotice({
+        ok: false,
+        text: `Insufficient ${assetKind} balance for requested transfer.`
+      });
+      return;
+    }
+
+    if (assetKind === "MockUSDC" && !erc20Info?.address) {
+      setReview(null);
+      setTxNotice({ ok: false, text: "MockUSDC token address is not deployed/configured." });
+      return;
+    }
+
+    const nonce = chainState?.wallet.nonce ? BigInt(chainState.wallet.nonce) : 0n;
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+    const allowedRelayer = chainState?.relayer.relayerAddress ?? ZERO_ADDRESS;
+
+    const op =
+      assetKind === "PHRS"
+        ? buildNativeTransferOperation({
+            to: normalizedRecipient,
+            value: parsedAmount.value,
+            nonce,
+            deadline,
+            allowedRelayer
+          })
+        : buildErc20TransferOperation({
+            token: erc20Info!.address!,
+            recipient: normalizedRecipient,
+            amount: parsedAmount.value,
+            nonce,
+            deadline,
+            allowedRelayer
+          });
+
+    // Compute exact EIP-712 digest using derived wallet address or a deterministic fallback note
+    const verifyingWallet = activeAddress ?? LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry;
+    const operationDigest = computeOwnerOperationDigest(
+      BigInt(LIGHTHOUSE_WEB_CONFIG.network.chainId),
+      verifyingWallet,
+      op
     );
+
+    setReview({
+      assetSymbol: assetKind,
+      recipient: normalizedRecipient,
+      amountRaw: parsedAmount.value,
+      decimals,
+      op,
+      operationDigest
+    });
+  }
+
+  async function handleApproveAndRelay() {
+    if (!review || !metadata) return;
+    setBusy(true);
+    setTxNotice(null);
+    try {
+      const auth = await authenticateBrowserPasskey({
+        credentialIdHex: metadata.credentialIdHex,
+        rpId: metadata.rpId,
+        challengeBytes32: review.operationDigest
+      });
+      setSignedAssertion(auth.assertion);
+
+      if (!deployed || !activeAddress || !relayerEnabled) {
+        setTxNotice({
+          ok: true,
+          text: "Operation-bound WebAuthn P-256 signature captured locally! Live Atlantic submission remains disabled until wallet deployment and relayer funding are active."
+        });
+        return;
+      }
+
+      const res = await fetch("/api/relay/execute", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
+          walletAddress: activeAddress,
+          operation: {
+            kind: review.op.kind,
+            target: review.op.target,
+            recipient: review.op.recipient,
+            value: review.op.value.toString(),
+            data: review.op.data,
+            nonce: review.op.nonce.toString(),
+            deadline: review.op.deadline.toString(),
+            allowedRelayer: review.op.allowedRelayer
+          },
+          assertion: auth.assertion,
+          preferSponsored: Boolean(chainState?.relayer.sponsorshipEligible)
+        })
+      });
+
+      const json = (await res.json()) as {
+        txHash?: Hex;
+        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        explorerUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.txHash) {
+        setTxNotice({ ok: false, text: json.error ?? "Relayer rejected owner operation." });
+        return;
+      }
+
+      recordActivity({
+        id: json.txHash,
+        txHash: json.txHash,
+        kind: review.assetSymbol === "PHRS" ? "NATIVE_TRANSFER" : "ERC20_TRANSFER",
+        walletAddress: activeAddress,
+        tokenSymbol: review.assetSymbol,
+        tokenAddress: review.assetSymbol === "MockUSDC" ? erc20Info?.address ?? null : null,
+        amountRaw: review.amountRaw.toString(),
+        decimals: review.decimals,
+        recipient: review.recipient,
+        status: "PENDING",
+        feePayerStatus: json.feePayerStatus ?? "RELAYER_FUNDED",
+        actualFeeWei: null,
+        blockNumber: null,
+        explorerUrl: json.explorerUrl ?? null,
+        submittedAt: new Date().toISOString()
+      });
+
+      setTxNotice({
+        ok: true,
+        text: `Signed transfer relayed cleanly (${json.txHash}). Inspect live confirmation on Activity.`
+      });
+      await refreshChainState();
+    } catch (err) {
+      setTxNotice({ ok: false, text: formatWebAuthnError(err) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <div className="space-y-6 lg:col-span-7">
+      {/* Left: Wallet Identity, Receive QR & Balances */}
+      <div className="space-y-6 lg:col-span-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Watched Smart Account</CardTitle>
-              <CardDescription>Canonical balance and deployment status on Atlantic</CardDescription>
+              <CardTitle>Deterministic Passkey Smart Wallet</CardTitle>
+              <CardDescription>
+                EIP-1167 CREATE2 wallet bound to your P-256 hardware passkey
+              </CardDescription>
             </div>
             <StatusBadge
-              status={
-                !watchedAddress
-                  ? "NOT RUN"
-                  : network?.watchedWallet.deployed
-                    ? "ATLANTIC CONFIRMED — read-only"
-                    : "BLOCKED"
-              }
+              status={deployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"}
             />
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-xl border border-border/80 bg-muted/40 p-4">
-              <p className="text-xs text-muted-foreground">Active Wallet Address</p>
-              <p className="mt-1 break-all font-mono text-sm text-foreground">
-                {watchedAddress ?? "No wallet selected"}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
-                <span className="text-muted-foreground">Native Balance</span>
-                <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-                  {watchedAddress
-                    ? `${formatWeiToPhrs(network?.watchedWallet.nativeBalanceWei)} PHRS`
-                    : "Unavailable"}
-                </span>
+            <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/80 bg-muted/30 p-4 sm:flex-row">
+              <ReceiveQrCode address={activeAddress} />
+              <div className="min-w-0 flex-1 space-y-2.5 text-xs">
+                <div>
+                  <p className="text-muted-foreground">Smart Account Address</p>
+                  <p className="mt-1 break-all font-mono text-foreground">
+                    {activeAddress ?? "WALLET NOT DEPLOYED"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {activeAddress && (
+                    <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? "Copied" : "Copy Address"}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!metadata || !factoryConfigured || !relayerEnabled || deployed || busy}
+                    onClick={handleDeployWallet}
+                  >
+                    <Rocket className="h-3.5 w-3.5" />
+                    {deployed ? "Deployed" : "Deploy via Relayer"}
+                  </Button>
+                </div>
               </div>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
-                <span className="text-muted-foreground">Factory CREATE2 Contract</span>
+              <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2">
+                <span className="text-muted-foreground">Factory Prediction Match</span>
                 <span className="font-mono text-foreground">
-                  {LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory ?? "Not Deployed"}
+                  {chainState?.wallet.predictedMatchesFactory === null
+                    ? "Unavailable (factory undeployed)"
+                    : chainState?.wallet.predictedMatchesFactory
+                      ? "Verified"
+                      : "Mismatch"}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
-                <span className="text-muted-foreground">WebAuthn Verifier (0x100)</span>
+              <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2">
+                <span className="text-muted-foreground">On-Chain Owner Key Verification</span>
                 <span className="font-mono text-foreground">
-                  {LIGHTHOUSE_WEB_CONFIG.deployments.webAuthnVerifier ?? "Not Deployed"}
+                  {deployed
+                    ? chainState?.wallet.ownerVerifiedOnChain
+                      ? "Matched (Qx/Qy)"
+                      : "Pending Check"
+                    : "WALLET NOT DEPLOYED"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2">
+                <span className="text-muted-foreground">Owner Operation Nonce</span>
+                <span className="font-mono text-foreground">
+                  {chainState?.wallet.nonce ?? "0 (pre-deploy)"}
                 </span>
               </div>
             </div>
-
-            {!watchedAddress && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/settings">Set Watched Wallet Address</Link>
-              </Button>
-            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>ERC-20 & Demo Assets</CardTitle>
-            <CardDescription>
-              Real token balances appear only after contracts deploy cleanly to Atlantic
-            </CardDescription>
+            <CardTitle>Balances & Token Decimals</CardTitle>
+            <CardDescription>Pure bigint accounting (no floating-point conversion)</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between rounded-xl border border-dashed border-border p-4 text-xs">
-              <div className="flex items-center gap-3">
-                <Wallet className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="font-medium text-foreground">MockUSDC & DemoSwap Pool</p>
-                  <p className="text-muted-foreground">
-                    {customDeployed ? "No tokens held" : "Demo contracts not deployed yet"}
-                  </p>
-                </div>
+          <CardContent className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-4 py-3">
+              <div>
+                <p className="font-medium text-foreground">PHRS (Native · 18 decimals)</p>
+                <p className="text-muted-foreground">Pharos Atlantic Testnet</p>
               </div>
-              <StatusBadge status={customDeployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"} />
+              <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                {activeAddress
+                  ? loadingChainState
+                    ? "Loading..."
+                    : `${formatTokenAmountFromBigInt(nativeBalanceRaw, 18, 6)} PHRS`
+                  : "Unavailable"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+              <div>
+                <p className="font-medium text-foreground">
+                  {erc20Info?.symbol ?? "MockUSDC"} ({erc20Info?.decimals ?? 6} decimals)
+                </p>
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  {erc20Info?.address ?? "Token contract not deployed"}
+                </p>
+              </div>
+              {erc20Info?.configured ? (
+                <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                  {formatTokenAmountFromBigInt(erc20Info.balanceRaw, erc20Info.decimals, 2)}{" "}
+                  {erc20Info.symbol}
+                </span>
+              ) : (
+                <StatusBadge status="BLOCKED" />
+              )}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Right Column: Operation Shell + Passkey Gate */}
-      <div className="space-y-6 lg:col-span-5">
+      {/* Right: Send & Passkey EIP-712 Approval */}
+      <div className="space-y-6 lg:col-span-6">
         <Card>
           <CardHeader>
-            <CardTitle>Owner Transfer & Receive</CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>Send Tokens (Owner Passkey EIP-712)</CardTitle>
+              <Fuel className="h-4 w-4 text-primary" />
+            </div>
             <CardDescription>
-              Input validation works offline; execution binds EIP-712 WebAuthn passkeys in Part 08
+              Fee Payer Status:{" "}
+              <span className="font-medium text-foreground">
+                {chainState?.relayer
+                  ? feePayerStatusLabel(chainState.relayer.feePayerMode)
+                  : "Sponsorship unavailable"}
+              </span>
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleValidateTransfer} className="space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="wallet-recipient" className="text-xs font-medium text-foreground">
-                  Recipient Address
+          <CardContent className="space-y-4">
+            <form onSubmit={handleReviewTransaction} className="space-y-3.5 text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor="send-asset" className="font-medium text-foreground">
+                    Asset
+                  </label>
+                  <select
+                    id="send-asset"
+                    value={assetKind}
+                    onChange={(e) => setAssetKind(e.target.value as "PHRS" | "MockUSDC")}
+                    className="flex h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-xs text-foreground"
+                  >
+                    <option value="PHRS">PHRS (Native)</option>
+                    <option value="MockUSDC" disabled={!erc20Info?.configured}>
+                      MockUSDC {erc20Info?.configured ? "" : "(Undeployed)"}
+                    </option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="send-amount" className="font-medium text-foreground">
+                    Amount ({assetKind})
+                  </label>
+                  <Input
+                    id="send-amount"
+                    value={amountInput}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                    placeholder="0.01"
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="send-recipient" className="font-medium text-foreground">
+                  Recipient EVM Address
                 </label>
                 <Input
-                  id="wallet-recipient"
-                  value={recipient}
-                  onChange={(e) => setRecipient(e.target.value)}
+                  id="send-recipient"
+                  value={recipientInput}
+                  onChange={(e) => setRecipientInput(e.target.value)}
                   placeholder="0x..."
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="wallet-amount" className="text-xs font-medium text-foreground">
-                  Amount (PHRS)
-                </label>
-                <Input
-                  id="wallet-amount"
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="font-mono text-xs"
-                />
-              </div>
-
-              {validationMsg && (
-                <p className="rounded-xl border border-border bg-muted/50 p-3 text-xs text-foreground">
-                  {validationMsg}
-                </p>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant="default" size="sm" className="flex-1">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                  Validate Operation
-                </Button>
-                <Button type="button" variant="outline" size="sm" disabled>
-                  <ArrowDownLeft className="h-3.5 w-3.5" />
-                  Sign & Relay (Part 08)
-                </Button>
-              </div>
+              <Button type="submit" variant="default" size="sm" className="w-full">
+                <ArrowUpRight className="h-3.5 w-3.5" />
+                Review Transaction & Compute EIP-712 Digest
+              </Button>
             </form>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Browser Passkey Readiness</CardTitle>
-              <Fingerprint className="h-4 w-4 text-primary" />
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs text-muted-foreground">
-            <div className="flex justify-between">
-              <span>Secure Context</span>
-              <span className="font-mono text-foreground">
-                {caps.isSecureContext ? "Yes" : "No"}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>PublicKeyCredential</span>
-              <span className="font-mono text-foreground">
-                {caps.webAuthnSupported ? "Available" : "Missing"}
-              </span>
-            </div>
-            <div className="mt-2 flex items-start gap-2 rounded-xl border border-border/70 bg-muted/40 p-3">
+            {review && (
+              <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-foreground">EIP-712 Authorization Review</span>
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                </div>
+                <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
+                  <p>Kind: {review.op.kind === 0 ? "NATIVE_TRANSFER (0)" : "ERC20_TRANSFER (1)"}</p>
+                  <p className="break-all">Target: {review.op.target}</p>
+                  <p className="break-all">
+                    Amount Raw: {review.amountRaw.toString()} ({formatTokenAmountFromBigInt(review.amountRaw, review.decimals)} {review.assetSymbol})
+                  </p>
+                  <p>Nonce: {review.op.nonce.toString()} | Deadline: {review.op.deadline.toString()}</p>
+                  <p className="break-all text-foreground">Digest: {review.operationDigest}</p>
+                </div>
+
+                {!metadata ? (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-rose-500">Register a passkey on `/` before signing.</span>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href="/">Create Passkey</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="pill"
+                    size="sm"
+                    disabled={busy}
+                    onClick={handleApproveAndRelay}
+                    className="w-full"
+                  >
+                    <Fingerprint className="h-4 w-4" />
+                    {busy
+                      ? "Waiting for Passkey Approval..."
+                      : deployed && relayerEnabled
+                        ? "Approve with Passkey & Relay"
+                        : "Approve with Passkey (Local Signature Check)"}
+                  </Button>
+                )}
+
+                {signedAssertion && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                    <div className="mb-1 flex items-center gap-1.5 font-sans font-semibold">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Operation-Bound WebAuthn P-256 Signature Captured
+                    </div>
+                    <p className="break-all">r: {signedAssertion.r}</p>
+                    <p className="break-all">s: {signedAssertion.s}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {txNotice && (
+              <div
+                role="status"
+                className={`rounded-xl border p-3 text-xs ${
+                  txNotice.ok
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                {txNotice.text}
+              </div>
+            )}
+
+            <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/35 p-3 text-[11px] text-muted-foreground">
               <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-              <span>Full passkey credential enrollment and owner relaying belong to Part 08.</span>
+              <span>
+                Relayer cannot become wallet owner or tamper with signed EIP-712 fields. Every
+                transfer demands a fresh operation-bound passkey challenge.
+              </span>
             </div>
           </CardContent>
         </Card>

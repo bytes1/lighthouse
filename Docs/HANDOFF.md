@@ -190,6 +190,23 @@ Part 04 native sponsorship policy (`LighthouseSponsor.sol`, `DeployPart04.s.sol`
 - **Next phase / files to read:**
   - Part 08 (`docs/prompts/08-owner-wallet.md`), `packages/sdk/src/passkeyWallet.ts`, `scripts/webauthn-harness/`, `web/components/wallet/{PasskeyOnboardingShell,DashboardView,WalletView}.tsx`.
 
+### Part 08 — Decision Record (2026-12-15)
+- **Verified implementation decisions:**
+  - Eliminated Node `Buffer` calls in `packages/sdk/src/passkeyWallet.ts` (`encodeBase64Url`, `parseSpkiP256PublicKey`) so all `@lighthouse/sdk` WebAuthn/P-256/EIP-712 primitives run identically in Node and browser bundles without polyfills (`37/37` SDK Vitest pass).
+  - Pure-`bigint` transfer arithmetic (`web/lib/lighthouse/amounts.ts`) guarantees zero floating-point rounding across 18-decimal `PHRS` and ERC-20 `decimals`.
+  - Non-secret persistence (`web/lib/lighthouse/walletStore.ts` + `activityStore.ts`) keeps only public P-256 coordinates, credential ID, salt, RP metadata, and Lighthouse-submitted tx records in `localStorage`, plus 15-minute UI unlock expiry in `sessionStorage` (UI unlock explicitly does not authorize blockchain operations).
+  - Server-side relayer (`web/lib/server/relayer.ts` + `web/app/api/relay/{deploy,execute,status}/route.ts` + `web/app/api/wallet/state/route.ts`) keeps `RELAYER_ENABLED=false` by default, isolates `RELAYER_PRIVATE_KEY` inside server-only closures, checks request byte limits, same-origin CSRF, optional `x-relayer-token`, per-instance rate limits (documented as non-durable across Vercel instances), chain ID, trusted factory, deployed wallet check, `OperationKind` restriction (`0` or `1` only), nonce, deadline, `allowedRelayer`, EIP-712 digest parity, and `eth_call` simulation prior to single-attempt broadcast. Never silently falls back from `0x53` sponsorship to sender-paid transactions.
+- **Commands verified cleanly (`BypassSandbox: true`):**
+  - `pnpm install; pnpm build:sdk; pnpm test:sdk` -> exit 0 (`37/37` pass).
+  - `pnpm typecheck:web; pnpm test:web; pnpm build:web` -> exit 0 (`tsc --noEmit` clean, `9/9` web Vitest pass, `next build` clean).
+  - Static `.next/static` scan & `Test-Path .env` -> exit 0 (`0` secret strings, `.env` absent).
+  - `pnpm --filter @lighthouse/web start -p 3000` + `pnpm --filter @lighthouse/web test:e2e` -> exit 0 (`LOCAL PASS (VIRTUAL_WEBAUTHN_AUTHENTICATOR)`, `consoleErrorsCount: 0`, `pageErrorsCount: 0`, `360/768/1440/1920`, Dark/Light persistence, create passkey, sign-in, EIP-712 review + passkey approval, metadata export, lock UI).
+- **Important distinction & remaining blockers:**
+  - E2E WebAuthn ceremonies were verified with Chrome CDP **Virtual WebAuthn Authenticator** (`ctap2`/`internal`), NOT physical hardware biometrics (Windows Hello / TouchID).
+  - Live Atlantic wallet deployment & relayed owner transfer remain `BLOCKED` pending an independently funded deployer + `NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY` + funded `RELAYER_PRIVATE_KEY` with `RELAYER_ENABLED=true`.
+- **Next phase / files to read:**
+  - Part 09 (`docs/prompts/09-agent-management.md`), `packages/sdk/src/gasKey.ts`, `web/components/agents/AgentsShell.tsx`, `web/lib/server/relayer.ts`.
+
 ## Revised critical path
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.
 Source status: 5A/5B/5C verified against official Notion Section 5 (official UTC hour cutoff and organizer starter repo still require confirmation).

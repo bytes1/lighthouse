@@ -70,4 +70,8 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 - **Frontend Build, SSR & Read-Only Network API (`LOCAL PASS` + Live Read-Only `ATLANTIC CONFIRMED`):** `@lighthouse/web` (`web/`) passed `tsc --noEmit`, `4/4` Vitest tests (`foundation.test.ts`), `next build` (all 8 routes & 3 stateless APIs), HTTP `200` SSR checks, and live read-only `/api/network/status` at Atlantic block `34713761` (no database; `0` secret strings in `.next/static`).
 - **Interactive Chrome Inspection & Public Hosting (`BLOCKED` / `NOT RUN`):** Live Chrome DevTools verification `BLOCKED` (`DevToolsActivePort` not enabled on host); live public deployment deferred to Part 12.
 
+## Part 08 passkey wallet & relayer status
+- **Passkey Onboarding, Wallet Flows, Relayer Gates & Virtual WebAuthn E2E (`LOCAL PASS`):** Added browser-safe SDK P-256/WebAuthn support (`37/37` SDK Vitest), server-only relayer validation (`9/9` web Vitest), production `next build`, and Playwright Chrome CDP Virtual WebAuthn Authenticator E2E (`consoleErrorsCount: 0`, `pageErrorsCount: 0`, `360/768/1440/1920`, live passkey registration, sign-in, EIP-712 send signature capture, QR, metadata export/import, lock/unlock, Dark/Light persistence).
+- **Live Deployed Passkey Transfer & Physical Hardware Biometrics (`BLOCKED`):** Public relayer stays disabled by default (`RELAYER_ENABLED=false`), custom factory/verifier deployments remain `BLOCKED` on independent deployer funding, and physical device (Windows Hello / TouchID) verification has not been executed (`0` assigned quota consumed).
+
 Part 06 evidence: record 5A/5B and B control receipt references, settlement sources, quota ledger and reconciliation report; 5C optional. No assigned quota usage before approved final run.

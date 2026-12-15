@@ -21,6 +21,7 @@ import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
 import { cn, shortenAddress } from "@/lib/utils";
 
@@ -162,7 +163,9 @@ export function AppShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const { watchedAddress } = useWatchedWallet();
-  const { data: network } = useNetworkStatus(watchedAddress);
+  const { metadata } = usePasskeyWallet();
+  const activeAddress = metadata?.walletAddress ?? watchedAddress;
+  const { data: network } = useNetworkStatus(activeAddress);
 
   return (
     <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
@@ -238,11 +241,15 @@ export function AppShell({
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
-                      watchedAddress ? "bg-primary" : "bg-muted-foreground/50"
+                      activeAddress ? "bg-primary" : "bg-muted-foreground/50"
                     )}
                   />
                   <span>
-                    {watchedAddress ? shortenAddress(watchedAddress) : "No Wallet Connected"}
+                    {activeAddress
+                      ? shortenAddress(activeAddress)
+                      : metadata
+                        ? "Passkey (Undeployed)"
+                        : "No Wallet Connected"}
                   </span>
                 </Link>
 
