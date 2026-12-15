@@ -1,4 +1,4 @@
-# Lighthouse | Antigravity implementation kit
+# Lighthouse 
 
 **Project:** Lighthouse — a Pharos-native passkey smart wallet with unified, revocable asset and sponsored-gas permissions for AI agents.
 
