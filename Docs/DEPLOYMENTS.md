@@ -105,3 +105,6 @@ ATLANTIC CONFIRMED read-only via the local production sponsorship API at block 3
 
 ### Part 11 — 2026-12-16
 No deployments, funding, approvals or live broadcasts. No assigned quota or pool use. Mock pair deployment, liquidity and independent sponsorship remain BLOCKED for live acceptance. evidence/part11/demo.jsonl is SIMULATED with no receipt, fee or verified payer.
+
+### Part 12 — 2026-12-16
+ATLANTIC CONFIRMED read-only at block 34784907 on chain 688689. The [SDK verification example](../packages/sdk/examples/verify-deployments.mjs) rechecked all four CREATE transaction hashes, success statuses, blocks and contract addresses listed above and found code at all four addresses. This check establishes runtime presence only. No new deployment, admin transfer, funding, hosting, sponsor activation or challenge transaction. Frontend production build served locally. No public URL.

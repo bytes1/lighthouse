@@ -67,7 +67,7 @@ export function DashboardView() {
     <div className="grid gap-6 xl:grid-cols-12">
       <div className="space-y-6 xl:col-span-8">
         {/* Portfolio & Passkey Smart Account Hero */}
-        <Card className="overflow-hidden border-border/90 bg-gradient-to-br from-card via-card to-primary/5">
+        <Card className="lighthouse-hero-card border-border/85">
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -75,7 +75,7 @@ export function DashboardView() {
                   {metadata ? metadata.label : "Smart Account Overview"}
                 </CardDescription>
                 {metadata && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground backdrop-blur-sm">
                     {unlocked ? (
                       <>
                         <Unlock className="h-3 w-3 text-emerald-500" />
@@ -93,7 +93,7 @@ export function DashboardView() {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/70 px-2.5 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/75 px-2.5 py-0.5 font-mono text-[11px] text-foreground backdrop-blur-sm transition-colors hover:border-primary/50"
                   >
                     <span>{shortenAddress(activeAddress)}</span>
                     {copied ? (
@@ -110,7 +110,7 @@ export function DashboardView() {
               </div>
 
               <div className="flex items-baseline gap-2.5 pt-1">
-                <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl lg:text-[2.6rem]">
                   {activeAddress
                     ? loading
                       ? "Loading..."
@@ -120,7 +120,7 @@ export function DashboardView() {
                       : "No Wallet Connected"}
                 </span>
                 {activeAddress && (
-                  <span className="text-sm font-medium text-muted-foreground">PHRS</span>
+                  <span className="text-sm font-semibold tracking-wide text-primary">PHRS</span>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
@@ -168,12 +168,14 @@ export function DashboardView() {
 
           <CardContent className="pt-0">
             <div className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
+              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Passkey Credential</span>
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  </span>
                 </div>
-                <p className="mt-1.5 text-lg font-semibold text-foreground">
+                <p className="mt-2 text-lg font-semibold text-foreground">
                   {metadata ? "ES256 Ready" : "Not Registered"}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
@@ -181,12 +183,14 @@ export function DashboardView() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
+              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Agent GasKeys</span>
-                  <Bot className="h-3.5 w-3.5 text-primary" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                    <Bot className="h-3.5 w-3.5" />
+                  </span>
                 </div>
-                <p className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
+                <p className="mt-2 text-lg font-semibold tabular-nums text-foreground">
                   <Link href="/agents" className="text-primary hover:underline">Manage keys</Link>
                 </p>
                 <p className="text-[11px] text-muted-foreground">
@@ -194,12 +198,14 @@ export function DashboardView() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
+              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Relayer & Gas Fee Payer</span>
-                  <Fuel className="h-3.5 w-3.5 text-primary" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                    <Fuel className="h-3.5 w-3.5" />
+                  </span>
                 </div>
-                <p className="mt-1.5 text-sm font-semibold text-foreground">
+                <p className="mt-2 text-sm font-semibold text-foreground">
                   {chainState?.relayer
                     ? feePayerStatusLabel(chainState.relayer.feePayerMode)
                     : "Sponsorship unavailable"}
@@ -226,9 +232,9 @@ export function DashboardView() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-4 py-3">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-4 py-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-primary/25 to-sky-500/15 text-xs font-bold text-primary">
                   PHRS
                 </div>
                 <div>
@@ -246,14 +252,14 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/20 px-4 py-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/80 bg-gradient-to-br from-muted to-muted/40 text-xs font-bold text-muted-foreground">
                   USDC
                 </div>
                 <div>
                   <p className="text-sm font-medium text-foreground">
-                    {chainState?.wallet.erc20.symbol ?? "MockUSDC"} (`ERC-20`)
+                    {chainState?.wallet.erc20.symbol ?? "MockUSDC"} (ERC-20)
                   </p>
                   <p className="font-mono text-[11px] text-muted-foreground">
                     {LIGHTHOUSE_WEB_CONFIG.deployments.mockUsdc ?? "Contract not deployed"}
@@ -351,7 +357,7 @@ export function DashboardView() {
             <CardDescription>{LIGHTHOUSE_WEB_CONFIG.network.rpcUrl}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
               <span className="flex items-center gap-2 text-muted-foreground">
                 <Radio className="h-3.5 w-3.5 text-primary" />
                 Chain ID
@@ -360,13 +366,13 @@ export function DashboardView() {
                 {network?.chainId ?? LIGHTHOUSE_WEB_CONFIG.network.chainId}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
               <span className="text-muted-foreground">Latest Block</span>
               <span className="font-mono font-medium tabular-nums text-foreground">
                 {network?.blockNumber ?? "Unavailable"}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
               <span className="text-muted-foreground">SponsorRegistry</span>
               <span className="font-mono font-medium text-foreground">
                 {network?.sponsorRegistry.paused === false
@@ -385,15 +391,15 @@ export function DashboardView() {
             <CardDescription>Live capability checks before owner transfers</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
               <span className="text-muted-foreground">P-256 Precompile (0x100)</span>
               <StatusBadge status="ATLANTIC CONFIRMED — read-only" />
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
               <span className="text-muted-foreground">Wallet Factory</span>
               <ContractCodeBadge found={network?.contractCode?.walletFactory} />
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
               <span className="text-muted-foreground">Relayer Endpoint</span>
               <StatusBadge status={chainState?.relayer.enabled ? "READY" : "BLOCKED"} />
             </div>
@@ -417,7 +423,7 @@ export function DashboardView() {
           <DialogHeader>
             <DialogTitle>Receive Assets on Pharos Atlantic</DialogTitle>
             <DialogDescription>
-              Send PHRS or supported ERC-20 tokens only on Pharos Atlantic Testnet (`688689`).
+              Send PHRS or supported ERC-20 tokens only on Pharos Atlantic Testnet (688689).
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center space-y-4 py-2">

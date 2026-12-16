@@ -26,7 +26,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
       role="group"
       aria-label="Theme preference"
       className={cn(
-        "inline-flex items-center rounded-xl border border-border/80 bg-muted/60 p-0.5",
+        "inline-flex items-center rounded-full border border-border/80 bg-card/75 p-0.5 backdrop-blur-md",
         className
       )}
     >
@@ -41,7 +41,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
             title={`${label} theme`}
             onClick={() => setTheme(id)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"

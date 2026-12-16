@@ -4,48 +4,48 @@
 
 @layer base {
   :root {
-    --background: 216 33% 97%;
+    --background: 212 42% 98%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 199 89% 38%;
+    --primary: 198 92% 38%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 214 32% 91%;
+    --secondary: 213 32% 92%;
     --secondary-foreground: 222 47% 14%;
-    --muted: 214 32% 93%;
+    --muted: 213 30% 94%;
     --muted-foreground: 215 20% 38%;
-    --accent: 192 72% 92%;
-    --accent-foreground: 199 89% 24%;
-    --destructive: 0 72% 48%;
+    --accent: 193 78% 92%;
+    --accent-foreground: 198 92% 24%;
+    --destructive: 0 74% 48%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214 28% 85%;
+    --border: 214 28% 86%;
     --input: 214 28% 85%;
-    --ring: 199 89% 38%;
+    --ring: 198 92% 38%;
     --radius: 0.95rem;
   }
 
   .dark {
-    --background: 220 62% 5%;
-    --foreground: 214 32% 95%;
+    --background: 221 63% 5%;
+    --foreground: 214 34% 96%;
     --card: 220 53% 9%;
-    --card-foreground: 214 32% 95%;
+    --card-foreground: 214 34% 96%;
     --popover: 220 53% 10%;
-    --popover-foreground: 214 32% 95%;
-    --primary: 189 88% 53%;
-    --primary-foreground: 220 75% 7%;
+    --popover-foreground: 214 34% 96%;
+    --primary: 189 90% 54%;
+    --primary-foreground: 221 76% 7%;
     --secondary: 219 42% 14%;
     --secondary-foreground: 214 32% 92%;
     --muted: 219 40% 13%;
-    --muted-foreground: 215 20% 66%;
-    --accent: 204 54% 16%;
-    --accent-foreground: 189 92% 72%;
-    --destructive: 0 72% 54%;
+    --muted-foreground: 215 22% 67%;
+    --accent: 204 56% 16%;
+    --accent-foreground: 189 92% 74%;
+    --destructive: 0 74% 54%;
     --destructive-foreground: 210 40% 98%;
-    --border: 218 38% 18%;
+    --border: 218 38% 17%;
     --input: 218 38% 18%;
-    --ring: 189 88% 53%;
+    --ring: 189 90% 54%;
   }
 }
 
@@ -57,6 +57,8 @@
   html {
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
       "Helvetica Neue", Arial, sans-serif;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
   }
 
   body {
@@ -78,11 +80,52 @@
 }
 
 .lighthouse-beacon-surface {
-  background-image: radial-gradient(
-    ellipse 70% 50% at 50% 0%,
-    rgba(34, 211, 238, 0.08),
-    transparent 70%
-  );
+  position: relative;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 52% -6%, rgba(14, 165, 233, 0.13), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 86% 6%, rgba(56, 189, 248, 0.09), transparent 72%),
+    radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.045) 1px, transparent 0);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.dark .lighthouse-beacon-surface {
+  background-image:
+    radial-gradient(ellipse 78% 50% at 52% -6%, rgba(34, 211, 238, 0.13), transparent 68%),
+    radial-gradient(ellipse 48% 36% at 88% 4%, rgba(37, 99, 235, 0.14), transparent 72%),
+    radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.06) 1px, transparent 0);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.lighthouse-glass-panel {
+  @apply rounded-2xl border border-border/80 bg-card/85 text-card-foreground backdrop-blur-xl;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 16px 36px -18px rgba(15, 23, 42, 0.14);
+}
+
+.dark .lighthouse-glass-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 22px 44px -22px rgba(2, 6, 23, 0.9);
+}
+
+.lighthouse-hero-card {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    radial-gradient(ellipse 75% 65% at 96% -8%, rgba(14, 165, 233, 0.11), transparent 65%),
+    linear-gradient(155deg, hsl(var(--card)) 0%, hsl(var(--card)) 62%, hsl(var(--primary) / 0.06) 100%);
+}
+
+.dark .lighthouse-hero-card {
+  background-image:
+    radial-gradient(ellipse 75% 65% at 96% -8%, rgba(34, 211, 238, 0.14), transparent 65%),
+    linear-gradient(155deg, hsl(var(--card)) 0%, hsl(var(--card)) 58%, hsl(var(--primary) / 0.09) 100%);
+}
+
+.lighthouse-interactive-row {
+  @apply transition-colors duration-150;
+}
+
+.lighthouse-interactive-row:hover {
+  border-color: hsl(var(--primary) / 0.35);
+  background-color: hsl(var(--muted) / 0.55);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -95,13 +138,22 @@
   .beacon-intro h1 + p + div { animation-delay: 170ms; }
 
   .beacon-intro button {
-    transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+    transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
   }
 
   .beacon-intro button:hover { transform: translateY(-2px); }
   .beacon-intro button:active { transform: scale(.98); }
+
+  .beacon-dot {
+    animation: beacon-pulse 2.4s ease-in-out infinite;
+  }
 }
 
 @keyframes lighthouse-rise {
   from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes beacon-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
 }

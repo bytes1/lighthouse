@@ -84,15 +84,15 @@ function SidebarContent({
         <Link
           href="/"
           onClick={onNavigate}
-          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="block rounded-xl p-1 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <LighthouseLogo />
+          <LighthouseLogo showTagline />
         </Link>
 
         <nav aria-label="Primary navigation" className="space-y-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading} className="space-y-1.5">
-              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/85">
                 {group.heading}
               </p>
               <div className="space-y-1">
@@ -105,13 +105,16 @@ function SidebarContent({
                       aria-current={active ? "page" : undefined}
                       onClick={onNavigate}
                       className={cn(
-                        "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         active
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                          ? "border border-primary/25 bg-primary/15 text-primary shadow-[0_0_20px_-8px_hsl(var(--primary)/0.65)] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-0.5 before:rounded-full before:bg-primary"
+                          : "border border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                       )}
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <Icon
+                        className={cn("h-4 w-4 shrink-0", active && "text-primary")}
+                        aria-hidden="true"
+                      />
                       <span>{label}</span>
                     </Link>
                   );
@@ -123,26 +126,29 @@ function SidebarContent({
       </div>
 
       <div className="space-y-3 pt-4">
-        <Separator />
-        <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs">
+        <Separator className="opacity-70" />
+        <div className="relative overflow-hidden rounded-xl border border-border/80 bg-background/60 p-3.5 text-xs backdrop-blur-sm">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-foreground">Pharos Atlantic</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 font-mono text-[11px]",
-                rpcReachable ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
+                "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium",
+                rpcReachable
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
               )}
             >
               <span
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  rpcReachable ? "bg-emerald-500" : "bg-amber-500"
+                  rpcReachable ? "beacon-dot bg-emerald-500" : "bg-amber-500"
                 )}
               />
               {rpcReachable ? "688689" : "Offline"}
             </span>
           </div>
-          <p className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <p className="mt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
             {blockNumber ? `Block #${blockNumber}` : "Read-only RPC"}
           </p>
         </div>
@@ -171,7 +177,7 @@ export function AppShell({
     <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
       <div className="mx-auto flex min-h-screen max-w-[1680px]">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-border/70 bg-card/60 backdrop-blur-md lg:block">
+        <aside className="hidden w-64 shrink-0 border-r border-border/70 bg-card/65 backdrop-blur-xl lg:block">
           <div className="sticky top-0 h-screen">
             <SidebarContent
               pathname={pathname}
@@ -184,7 +190,7 @@ export function AppShell({
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-6">
           {/* Header Bar */}
-          <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
+          <header className="sticky top-0 z-30 border-b border-border/65 bg-background/75 px-4 py-3.5 backdrop-blur-xl sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {/* Mobile Menu Drawer */}
@@ -193,7 +199,7 @@ export function AppShell({
                     <button
                       type="button"
                       aria-label="Open navigation menu"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-accent lg:hidden"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card/80 text-foreground backdrop-blur-sm hover:border-primary/40 hover:bg-accent lg:hidden"
                     >
                       <Menu className="h-4 w-4" />
                     </button>
@@ -202,7 +208,7 @@ export function AppShell({
                     <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm lg:hidden" />
                     <DialogPrimitive.Content
                       aria-label="Mobile navigation"
-                      className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-card shadow-2xl lg:hidden"
+                      className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-card/95 backdrop-blur-xl shadow-2xl lg:hidden"
                     >
                       <DialogPrimitive.Title className="sr-only">
                         Navigation Menu
@@ -236,12 +242,12 @@ export function AppShell({
               <div className="flex items-center gap-2 sm:gap-3">
                 <Link
                   href="/settings"
-                  className="hidden items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-mono text-foreground transition-colors hover:border-primary/50 sm:inline-flex"
+                  className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-mono text-foreground backdrop-blur-sm transition-all hover:border-primary/50 hover:shadow-[0_0_16px_-6px_hsl(var(--primary)/0.5)] sm:inline-flex"
                 >
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
-                      activeAddress ? "bg-primary" : "bg-muted-foreground/50"
+                      activeAddress ? "beacon-dot bg-primary" : "bg-muted-foreground/50"
                     )}
                   />
                   <span>
@@ -271,7 +277,7 @@ export function AppShell({
       {/* Mobile Bottom Quick Nav */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card/95 px-1 py-1.5 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/80 bg-card/90 px-1 py-1.5 backdrop-blur-xl lg:hidden"
       >
         {MOBILE_BAR_ITEMS.map(({ href, label, Icon }) => {
           const active = pathname === href;
@@ -281,8 +287,10 @@ export function AppShell({
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition-colors",
-                active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition-colors",
+                active
+                  ? "text-primary before:absolute before:top-0 before:h-0.5 before:w-6 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

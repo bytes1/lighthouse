@@ -3,7 +3,7 @@
   <h1>Lighthouse</h1>
   <p><strong>Secure your assets. Empower your agents.</strong></p>
   <p>
-    A passkey-controlled smart wallet with scoped, natively gasless AI agent permissions (<code>GasKey</code>) on the <strong>Pharos Atlantic Testnet</strong>.
+    A passkey wallet, scoped agent permissions (<code>GasKey</code>) and native sponsorship diagnostics for <strong>Pharos Atlantic Testnet</strong>.
   </p>
 
   <p>
@@ -28,6 +28,8 @@
 
 ---
 
+**Release status · December 16, 2026** — Four core deployments verified. The local demo uses a deterministic simulation. Live sponsorship, mandatory 5A/5B evidence and Account B control remain **BLOCKED**. Hosting and publication are **NOT RUN**. [Reviewer checklist and video script](SUBMISSION.md)
+
 ## What Is Lighthouse?
 
 Most crypto wallets force an uncomfortable trade-off when automating tasks or using AI agents: either you click **"Approve"** manually for every action, or you hand over a private key that can drain your entire account. And even when you delegate, your agent still needs native gas tokens just to pay transaction fees.
@@ -42,7 +44,7 @@ Most crypto wallets force an uncomfortable trade-off when automating tasks or us
    - Which **token** the agent may touch
    - Which **recipient** (for transfers) or **swap adapter + output token + slippage floor** (for swaps) it may call
    - **Maximum spend per transaction** and **cumulative lifetime cap**
-   - **Time window** (`validAfter` to `validUntil`) and instant permanent **revocation**
+   - **Time window** (`validAfter` to `validUntil`) and permanent **revocation** once confirmed
 
 3. **Native Gasless Execution (`0x53` — Protocol-Level Sponsorship)**
    Pharos supports native sponsored transactions (`type 0x53`) right at the protocol layer via `ISponsor.willPay(PaymentContext)`. A sponsor can fund gas for approved agents **without** ever touching wallet assets, and a wallet owner can **never** spend a third-party sponsor's gas pool without the sponsor's independent on-chain consent.
@@ -94,7 +96,7 @@ sequenceDiagram
     Owner->>Wallet: 2. authorizeGasKey(config, passkeyProof)
     Wallet->>Registry: Register asset caps (sponsorStatus = PENDING)
     Note over Registry,Sponsor: Owner cannot self-approve sponsor funds
-    Sponsor->>Registry: 3. approveSponsorship(grantId, gasBudget, maxGasPerTx, txQuota)
+    Sponsor->>Registry: 3. Approve through LighthouseSponsor.approveGasKeySponsorship
     Agent->>Wallet: 4. Native 0x53 tx calls executeWithGasKey(AgentOperation)
     Note over Sponsor,Wallet: Sponsor pays gas when willPay succeeds and Wallet enforces asset caps on-chain
     Owner-->>Wallet: revokeGasKey(grantId) permanently disables both asset and gas rights
@@ -103,7 +105,7 @@ sequenceDiagram
 1. **Create Passkey Wallet:** Your wallet address is deterministically computed via `CREATE2` from your device's P-256 public key `(qx, qy)` and salt—so you can receive assets even before deploying.
 2. **Issue a `GasKey`:** With one passkey signature, you authorize an agent's secp256k1 address and asset bounds. Any requested gas sponsorship starts strictly as `PENDING`.
 3. **Sponsor Independently Opts In:** The sponsor admin explicitly commits a gas budget, per-tx gas ceiling, and tx quota backed by locked `PHRS` in `SponsorRegistry`.
-4. **Agent Acts Gaslessly:** The agent signs native `0x53` transactions to rebalance or transfer within bounds. Either the owner or the sponsor can revoke their side permanently at any moment.
+4. **Request sponsorship.** The local agent signs a native `0x53` request within the grant. Sponsor denial can leave the sender paying. Inspect the receipt and settlement evidence before reporting any action as gasless.
 
 ---
 
@@ -192,7 +194,7 @@ Deployed on `2026-12-16` by deployer `0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27
 From the repository root:
 
 ```powershell
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 This installs dependencies for `@lighthouse/sdk`, `@lighthouse/web`, `@lighthouse/agent`, **and** `@openzeppelin/contracts@5.6.1` for Solidity (no separate `forge install` required).
@@ -202,6 +204,10 @@ This installs dependencies for `@lighthouse/sdk`, `@lighthouse/web`, `@lighthous
 ```powershell
 pnpm build:sdk
 pnpm test:sdk
+pnpm --dir agents run build
+pnpm --dir agents test
+pnpm test:web
+pnpm build:web
 ```
 
 ### 3. Launch the Web Dashboard
@@ -226,11 +232,16 @@ Open **`http://localhost:3000`** to explore all 8 database-free pages:
 pnpm run agent demo
 ```
 
-This runs the deterministic non-AI `SIMULATED` DemoSwap refill check and writes [`evidence/part11/demo.jsonl`](evidence/part11/demo.jsonl). See [`agents/README.md`](agents/README.md) for optional Vercel AI Gateway (`--ai`) and live setup instructions.
+This runs the deterministic non-AI `SIMULATED` DemoSwap refill check. Each job writes a separate ignored file under `evidence/private/agent/`. Compare the [saved sample](evidence/part11/demo.jsonl). See [agent setup](agents/README.md) for the optional AI mode.
 
 ### 5. Run Read-Only Diagnostics Against Pharos Atlantic (Zero Gas / Zero Quota)
 
 ```powershell
+# Compare the four deployment pins locally, then verify receipts and code via public RPC
+pnpm exec node packages/sdk/examples/verify-deployments.mjs
+pnpm exec node --use-system-ca packages/sdk/examples/verify-deployments.mjs --rpc
+
+# The following diagnostics can regenerate local reports. Use a fresh checkout.
 # Verify chain ID, EIP-7951 precompile (0x100), and SponsorRegistry state
 pnpm verify:network
 
@@ -257,7 +268,7 @@ forge test --hardfork osaka -vv
 
 ### Environment Configuration
 
-Copy [`.env.example`](.env.example) to `.env` only when you need custom RPC endpoints, optional relayer testing, or Part 06 boundary checks.
+Start without secrets. Use [the template](.env.example) to identify configuration names. Preserve existing local files. See [web configuration](web/README.md) for server settings and [agent configuration](agents/README.md) for the isolated signer.
 
 > [!IMPORTANT]
 > - **Never commit `.env`** or paste private keys into logs, prompts, or UI bundles.
@@ -279,6 +290,8 @@ Lighthouse enforces strict cryptographic and protocol boundaries across every la
 
 ### Disclosed MVP Limitations
 
+- **Exposed test admin.** The original deployer credential was disclosed. Treat that signer as compromised. Replace the sponsor admin and verify control before funding. Rotate any shared RPC credentials. Keep the independent owner relayer disabled for public previews.
+
 - **Testnet-Only MVP (No Recovery):** Lost device passkeys cannot be recovered or rotated in this MVP. Exporting wallet metadata backs up public wallet coordinates only—**not** the hardware/OS passkey private key.
 - **Conservative Gas Reservation:** Pinned EIP `0x53` (`64682a4369f17d061ebabb3bc8e3eddc4a39bb46`) provides no post-execution gas refund callback, so `LighthouseSponsor` conservatively reserves worst-case `gasLimit * maxFeePerGas`.
 - **Relayer Guardrails:** The Next.js owner relayer (`web/lib/server/relayer.ts`) is disabled by default (`RELAYER_ENABLED=false`), validates operations + `eth_call` before broadcasting, and uses per-instance in-memory rate limits (not a durable multi-instance safeguard on serverless hosts).
@@ -295,7 +308,7 @@ Every claim in this repository uses strict evidence labels: `LOCAL PASS`, `ATLAN
 | **TypeScript SDK & CLI** (`packages/sdk/`) | `LOCAL PASS` + Read-Only `ATLANTIC CONFIRMED` | `37/37` Vitest tests pass; `gaskey:decode` (`LOCAL PASS`) & `gaskey:pool-monitor` (`ATLANTIC CONFIRMED`); live `0x53` broadcast `BLOCKED` |
 | **Boundary Verification** (`Part 06`) | `LOCAL PASS` / `SIMULATED` + `--check` `ATLANTIC CONFIRMED` | `verify:boundaries --check` & `--dry-run` pass (`evidence/part06/`); live assigned `A/B/C` execution `BLOCKED` (`0` assigned quota spent) |
 | **Web Frontend** (`web/`) | `LOCAL PASS` + Read-Only `ATLANTIC CONFIRMED` | `22/22` Vitest tests, `tsc --noEmit`, `next build`, and Virtual WebAuthn Chrome E2E pass; live owner/agent writes & hosting `BLOCKED` / `NOT RUN` |
-| **Autonomous Agent** (`agents/`) | `LOCAL PASS` / `SIMULATED` | `26/26` Vitest tests pass; `pnpm run agent demo` produces `evidence/part11/demo.jsonl` (`SIMULATED`); live sponsored execution `BLOCKED` |
+| **Autonomous Agent** (`agents/`) | `LOCAL PASS` / `SIMULATED` | 26/26 Vitest tests passed. [Offline example](evidence/part11/demo.jsonl). Live sponsored execution BLOCKED. |
 
 ### Deep-Dive Documentation
 

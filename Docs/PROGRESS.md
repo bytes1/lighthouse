@@ -15,7 +15,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 09 | LOCAL PASS · live writes BLOCKED | Passkey authorization and revocation, registry lookup, pending receipt recovery, separate asset and sponsorship limits. Virtual browser flow with SIMULATED relay and registry. |
 | 10 | LOCAL PASS · ATLANTIC CONFIRMED (read-only) · live isolation BLOCKED | Sponsor snapshots, A/B allowance lookup, grant consent and receipt timeline. No Part 06 live receipts yet. |
 | 11 | LOCAL PASS / LIVE BLOCKED | One DemoSwap refill agent, simulated non-AI evidence |
-| 12 | NOT RUN | Deployment and submission |
+| 12 | LOCAL PASS / ATLANTIC CONFIRMED (deployments only) / SUBMISSION BLOCKED | [Review packet](../SUBMISSION.md), missing 5A, 5B and B control |
 
 ## Phase record template
 - Part / date / status:
@@ -277,3 +277,8 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 - LOCAL PASS on Windows with Node 25.2.1 and pnpm 12.26.0. pnpm --dir agents run build passed, pnpm --dir agents test passed 26 tests including runtime pins and mocked AI decisions, pnpm test:sdk passed 37 tests.
 - pnpm run agent demo part11-local produced evidence/part11/demo.jsonl (SIMULATED, deterministic non-AI). Live model and sponsored execution NOT RUN. Real payer and on-chain limit acceptance BLOCKED.
 - Suggested commit — feat: integrate autonomous gasless trading agent
+
+### Part 12 — 2026-12-16
+- LOCAL PASS with Node 25.2.1, pnpm 12.26.0 and Forge 1.9.0. pnpm build:sdk, pnpm --dir agents run build and pnpm build:web succeeded. pnpm test:sdk (37), pnpm --dir agents test (26), pnpm test:web (22) and forge test --hardfork osaka (50) passed. Local production HTTP checks returned 200 for eight pages and /api/health. Browser E2E and live writes NOT RUN this phase.
+- ATLANTIC CONFIRMED for four core deployment receipts. Submission BLOCKED on role snapshots, 5A/5B receipts, B control and settlement evidence. See [submission checklist](../SUBMISSION.md). No quota used.
+- Suggested commit — docs: finalize Lighthouse deployment and challenge evidence

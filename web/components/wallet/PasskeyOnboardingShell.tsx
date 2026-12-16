@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Bot,
   CheckCircle2,
+  ChevronDown,
   Fingerprint,
+  Fuel,
   KeyRound,
   Lock,
   Search,
@@ -153,33 +156,43 @@ export function PasskeyOnboardingShell() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-5 sm:px-8 lg:px-14">
-        <LighthouseLogo className="[&_span]:text-xl [&_svg]:h-10 [&_svg]:w-10" />
-        <div className="flex items-center gap-3 sm:gap-6">
-          <ThemeSwitcher className="max-sm:[&_button]:px-1.5" />
-          <Button asChild variant="outline" className="rounded-full max-sm:px-2">
-            <Link href="/dashboard" aria-label="Open App">
-              <span className="hidden sm:inline">Open App</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground lighthouse-beacon-surface">
+      <header className="border-b border-border/50 bg-background/60 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8 lg:px-14">
+          <LighthouseLogo showTagline className="[&_span:first-child]:text-lg [&_svg]:h-10 [&_svg]:w-10" />
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            <div className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/75 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm md:inline-flex">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  network?.rpcReachable ? "beacon-dot bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+              <span>Atlantic {LIGHTHOUSE_WEB_CONFIG.network.chainId}</span>
+            </div>
+            <ThemeSwitcher className="max-sm:[&_button]:px-1.5" />
+            <Button asChild variant="outline" className="rounded-full max-sm:px-2.5">
+              <Link href="/dashboard" aria-label="Open App">
+                <span className="hidden sm:inline">Open App</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 
       <main>
-        <section className="relative mx-auto flex min-h-[min(76svh,780px)] max-w-[1480px] flex-col justify-center">
+        <section className="relative mx-auto flex min-h-[min(74svh,760px)] max-w-[1480px] flex-col justify-center overflow-x-clip">
           <div className="mx-auto w-full max-w-7xl px-5 pt-8 sm:px-8 min-[900px]:py-16 lg:px-14">
             <div className="beacon-intro relative z-10 mx-auto max-w-lg min-[900px]:mx-0">
-              <p className="flex items-center gap-3 font-mono text-xs font-semibold uppercase tracking-[.16em] text-primary">
-                <span className="h-px w-8 bg-primary" />
+              <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary backdrop-blur-sm">
+                <span className="beacon-dot h-1.5 w-1.5 rounded-full bg-primary" />
                 Pharos Atlantic Testnet
               </p>
-              <h1 className="mt-6 text-[clamp(2.6rem,6.1vw,5.25rem)] font-semibold leading-[1.04] tracking-[-.065em]">
+              <h1 className="mt-6 text-[clamp(2.6rem,6.1vw,5.25rem)] font-semibold leading-[1.03] tracking-[-.065em]">
                 Your wallet.<br />
-                <span className="bg-gradient-to-r from-cyan-700 to-blue-600 bg-clip-text text-transparent dark:from-cyan-200 dark:to-sky-400">Your passkey.</span>
+                <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-blue-600 bg-clip-text text-transparent dark:from-cyan-200 dark:via-sky-300 dark:to-blue-400">Your passkey.</span>
               </h1>
-              <p className="mt-6 max-w-[26rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <p className="mt-6 max-w-[27rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
                 Manage your Pharos wallet with your fingerprint, face or device PIN. No seed phrase required.
               </p>
               <div className="mt-8 flex max-w-md flex-wrap gap-3 max-sm:flex-col">
@@ -189,7 +202,7 @@ export function PasskeyOnboardingShell() {
                   size="pill"
                   disabled={busy}
                   onClick={() => setActivePanel(activePanel === "create" ? "none" : "create")}
-                  className="h-12 px-5 shadow-[0_5px_28px_rgba(34,211,238,.18)]"
+                  className="h-12 px-5 shadow-[0_6px_30px_rgba(34,211,238,.25)]"
                 >
                   <Fingerprint className="h-4 w-4" />
                   Create Passkey Wallet
@@ -201,9 +214,9 @@ export function PasskeyOnboardingShell() {
                   size="pill"
                   disabled={busy}
                   onClick={handleSignInWithPasskey}
-                  className="h-12 border border-border bg-card/80 px-5 text-foreground hover:bg-accent"
+                  className="h-12 border border-border/80 bg-card/85 bg-none px-5 text-foreground shadow-sm backdrop-blur-md hover:border-primary/45 hover:bg-accent/80 hover:shadow-none"
                 >
-                  <KeyRound className="h-4 w-4" />
+                  <KeyRound className="h-4 w-4 text-primary" />
                   {busy && activePanel === "signin" ? "Waiting for Passkey..." : "Sign in with Passkey"}
                 </Button>
 
@@ -212,7 +225,7 @@ export function PasskeyOnboardingShell() {
                   variant="ghost"
                   size="pill"
                   onClick={() => setActivePanel(activePanel === "inspect" ? "none" : "inspect")}
-                  className="px-1 text-muted-foreground hover:bg-transparent hover:text-primary"
+                  className="px-1.5 text-muted-foreground hover:bg-transparent hover:text-primary"
                 >
                   <Search className="h-4 w-4" />
                   Watch Address or Import Metadata
@@ -227,10 +240,10 @@ export function PasskeyOnboardingShell() {
               {statusMessage && (
                 <div
                   role="status"
-                  className={`mt-5 w-full max-w-md rounded-2xl border p-3.5 text-left text-xs ${
+                  className={`mt-5 w-full max-w-md rounded-2xl border p-3.5 text-left text-xs backdrop-blur-md ${
                     statusMessage.ok
-                      ? "border-emerald-400/40 bg-emerald-950/60 text-emerald-100"
-                      : "border-rose-400/40 bg-rose-950/60 text-rose-100"
+                      ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-100"
+                      : "border-rose-500/35 bg-rose-500/12 text-rose-900 dark:bg-rose-950/70 dark:text-rose-100"
                   }`}
                 >
                   {statusMessage.text}
@@ -241,15 +254,15 @@ export function PasskeyOnboardingShell() {
               {activePanel === "create" && (
                 <form
                   onSubmit={handleCreatePasskeyWallet}
-                  className="mt-5 w-full max-w-md space-y-3 rounded-2xl border border-cyan-400/30 bg-slate-950/80 p-4 text-left text-xs text-slate-200"
+                  className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-3 border-primary/30 p-4 text-left text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">Register Hardware / Browser Passkey</span>
+                    <span className="font-semibold text-foreground">Register Hardware / Browser Passkey</span>
                     <StatusBadge
                       status={caps.isSecureContext && caps.webAuthnSupported ? "LOCAL PASS" : "BLOCKED"}
                     />
                   </div>
-                  <label htmlFor="passkey-label-input" className="block text-slate-300">
+                  <label htmlFor="passkey-label-input" className="block text-muted-foreground">
                     Wallet Label (Public Metadata Only)
                   </label>
                   <Input
@@ -257,11 +270,10 @@ export function PasskeyOnboardingShell() {
                     value={labelInput}
                     onChange={(e) => setLabelInput(e.target.value)}
                     placeholder="Lighthouse Owner"
-                    className="border-slate-700 bg-slate-900 text-white placeholder:text-slate-500"
                   />
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-slate-400">
-                      RP ID: <span className="font-mono">{typeof window !== "undefined" ? window.location.hostname : "localhost"}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      RP ID: <span className="font-mono text-foreground">{typeof window !== "undefined" ? window.location.hostname : "localhost"}</span>
                     </span>
                     <Button type="submit" size="sm" variant="pill" disabled={busy}>
                       {busy ? "Creating..." : "Register P-256 Passkey"}
@@ -272,9 +284,9 @@ export function PasskeyOnboardingShell() {
 
               {/* Registered Metadata Summary */}
               {metadata && (
-                <div className="mt-5 w-full max-w-md space-y-2 rounded-2xl border border-cyan-400/30 bg-slate-950/80 p-4 text-left text-xs text-slate-200">
+                <div className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-2.5 border-primary/30 p-4 text-left text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">{metadata.label}</span>
+                    <span className="font-semibold text-foreground">{metadata.label}</span>
                     <StatusBadge
                       status={
                         chainState?.wallet.deployed
@@ -283,10 +295,10 @@ export function PasskeyOnboardingShell() {
                       }
                     />
                   </div>
-                  <div className="space-y-1 font-mono text-[11px] text-slate-300">
+                  <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
                     <p>
                       Status:{" "}
-                      <span className="text-cyan-300">
+                      <span className="font-semibold text-primary">
                         {chainState?.wallet.deployed
                           ? "DEPLOYED ON ATLANTIC"
                           : "WALLET NOT DEPLOYED"}
@@ -306,9 +318,9 @@ export function PasskeyOnboardingShell() {
 
               {/* Watch / Import Metadata Panel */}
               {activePanel === "inspect" && (
-                <div className="mt-5 w-full max-w-md space-y-4 rounded-2xl border border-cyan-400/30 bg-slate-950/95 p-4 text-left text-xs text-slate-200">
+                <div className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-4 border-primary/30 p-4 text-left text-xs">
                   <form onSubmit={handleInspectSubmit} className="space-y-2.5">
-                    <label htmlFor="inspect-wallet-input" className="block font-medium text-slate-200">
+                    <label htmlFor="inspect-wallet-input" className="block font-medium text-foreground">
                       Watch Public Address (Read-Only)
                     </label>
                     <Input
@@ -316,7 +328,7 @@ export function PasskeyOnboardingShell() {
                       value={addressInput}
                       onChange={(e) => setAddressInput(e.target.value)}
                       placeholder="0x..."
-                      className="border-slate-700 bg-slate-900/90 font-mono text-xs text-white placeholder:text-slate-500"
+                      className="font-mono text-xs"
                     />
                     <div className="flex justify-end">
                       <Button type="submit" size="sm" variant="pill">
@@ -325,8 +337,8 @@ export function PasskeyOnboardingShell() {
                     </div>
                   </form>
 
-                  <form onSubmit={handleImportMetadata} className="space-y-2 border-t border-white/10 pt-3">
-                    <label htmlFor="import-meta-input" className="block font-medium text-slate-200">
+                  <form onSubmit={handleImportMetadata} className="space-y-2 border-t border-border/70 pt-3">
+                    <label htmlFor="import-meta-input" className="block font-medium text-foreground">
                       Import Exported Public Wallet JSON
                     </label>
                     <textarea
@@ -335,13 +347,13 @@ export function PasskeyOnboardingShell() {
                       value={importText}
                       onChange={(e) => setImportText(e.target.value)}
                       placeholder='{"schema":"lighthouse.passkey-wallet-metadata.v1",...}'
-                      className="w-full rounded-xl border border-slate-700 bg-slate-900/90 p-2 font-mono text-[11px] text-white placeholder:text-slate-500"
+                      className="w-full rounded-xl border border-input bg-background/85 p-2.5 font-mono text-[11px] text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-muted-foreground">
                         Importing metadata does not import the passkey key.
                       </span>
-                      <Button type="submit" size="sm" variant="outline" className="border-white/20 bg-slate-900 text-white hover:bg-white/10">
+                      <Button type="submit" size="sm" variant="outline">
                         <Upload className="h-3.5 w-3.5" />
                         Import
                       </Button>
@@ -354,13 +366,71 @@ export function PasskeyOnboardingShell() {
           <BeaconScene />
         </section>
 
-        <details className="relative mx-auto max-w-7xl px-5 pb-10 sm:px-8 lg:px-14">
-          <summary className="cursor-pointer border-t py-5 text-sm font-medium text-muted-foreground hover:text-foreground">
-            Passkey &amp; relayer readiness
-            <span className="float-right hidden font-mono text-xs sm:block">Chain ID {LIGHTHOUSE_WEB_CONFIG.network.chainId}</span>
+        {/* Three-Pillar Architecture Strip */}
+        <section
+          aria-label="Lighthouse core pillars"
+          className="relative z-10 mx-auto max-w-7xl px-5 pb-8 sm:px-8 lg:px-14"
+        >
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card className="lighthouse-interactive-row">
+              <CardContent className="flex items-start gap-3.5 p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+                  <Fingerprint className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-foreground">Passkey Custody (EIP-7951)</h2>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Hardware P-256 biometrics verified natively at Pharos precompile <span className="font-mono text-foreground">0x100</span> without seed phrases.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="lighthouse-interactive-row">
+              <CardContent className="flex items-start gap-3.5 p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-foreground">Scoped Agent GasKeys</h2>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    One secp256k1 key per agent with on-chain token, recipient, swap, per-tx, and lifetime caps.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="lighthouse-interactive-row">
+              <CardContent className="flex items-start gap-3.5 p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <Fuel className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-foreground">Native 0x53 Sponsorship</h2>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Independent sponsor opt-in via <span className="font-mono text-foreground">willPay</span> with zero access to owner funds and instant revocation.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
+        <details className="group relative mx-auto max-w-7xl px-5 pb-12 sm:px-8 lg:px-14">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/75 px-5 py-4 text-sm font-medium text-foreground backdrop-blur-md transition-colors hover:border-primary/40 hover:bg-card [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              <span>Passkey &amp; relayer readiness</span>
+            </span>
+            <span className="flex items-center gap-3">
+              <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+                Chain ID {LIGHTHOUSE_WEB_CONFIG.network.chainId}
+              </span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+            </span>
           </summary>
-          <Card>
-            <CardContent className="space-y-4 p-5">
+          <Card className="mt-3">
+            <CardContent className="space-y-4 p-5 pt-5">
               <div className="space-y-2.5 text-xs [&>div]:flex-wrap [&>div]:gap-2">
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-muted-foreground">
