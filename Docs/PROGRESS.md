@@ -13,7 +13,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 07 | LOCAL PASS (BUILD + TESTS + SSR + READ-ONLY ATLANTIC API CONFIRMED; INTERACTIVE CHROME CHECK BLOCKED) | `web/` Next.js 15.5.29 App Router + TypeScript + Tailwind + shadcn/ui + `next-themes`, 8 routes & 3 stateless API routes (`database: "none"`), `typecheck`/`vitest` `4/4`/`next build` (`LOCAL PASS`), HTTP `200` on all 8 routes + live `/api/network/status` at block `34713761` (`ATLANTIC CONFIRMED — read-only`), zero `.next/static` secret exposure; headless Chrome DevTools check `BLOCKED` (`DevToolsActivePort` absent) |
 | 08 | LOCAL PASS (WEBAUTHN VIRTUAL AUTHENTICATOR + RELAYER TESTS + BUILD PASS; LIVE ATLANTIC DEPLOY & PHYSICAL BIOMETRIC TX BLOCKED) | SDK `passkeyWallet.ts` browser-safe (`37/37` Vitest `LOCAL PASS`), `@lighthouse/web` `9/9` Vitest (`LOCAL PASS`), `next build` clean, Playwright Chrome Virtual WebAuthn E2E pass (`consoleErrors=0`, `360/768/1440/1920`, theme reload persistence, P-256 create + EIP-712 send review & passkey sig); live Atlantic wallet deploy/relay & physical Windows Hello/TouchID `BLOCKED` |
 | 09 | LOCAL PASS · live writes BLOCKED | Passkey authorization and revocation, registry lookup, pending receipt recovery, separate asset and sponsorship limits. Virtual browser flow with SIMULATED relay and registry. |
-| 10 | NOT RUN | Sponsor dashboard and Security Lab |
+| 10 | LOCAL PASS · ATLANTIC CONFIRMED (read-only) · live isolation BLOCKED | Sponsor snapshots, A/B allowance lookup, grant consent and receipt timeline. No Part 06 live receipts yet. |
 | 11 | NOT RUN | Autonomous agent |
 | 12 | NOT RUN | Deployment and submission |
 
@@ -266,3 +266,9 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 - LOCAL PASS — pnpm --dir web exec node scripts/e2e-gaskey.mjs with Chrome virtual WebAuthn and SIMULATED wallet, relay, receipts and registry. Covered authorize, pending reload, sponsor pending, revoke. Separate preview check passed at 320, 390 and 1440 pixels after correcting the test button locator.
 - ATLANTIC CONFIRMED read-only registry lookup returned no matching grant. Live owner writes BLOCKED. No assigned quotas or concurrency slots consumed. No Part 10 work.
 - Suggested commit — feat: add passkey-authorized GasKey management dashboard
+
+### Part 10 — Sponsor dashboard and Security Lab (2026-12-16)
+- LOCAL PASS — pnpm --dir web test (22/22, including eight sponsorship and receipt tests), pnpm --dir web typecheck, pnpm --dir web build. Fixed an initial TypeScript error in the invalid-query fixture by using query strings. No contract changes.
+- Production Next.js API and headless Chrome checked the dashboard, fee estimate and Security Lab tabs. No horizontal overflow at 320, 390 or 1440 pixels. ATLANTIC CONFIRMED read-only vault snapshot at block 34776171. Allowance and grant policy test data were SIMULATED.
+- UI acceptance met for read-only monitoring. Live quota isolation remains BLOCKED on approved Part 06 receipts. No wallet writes, admin operations or assigned quota use.
+- Suggested commit — feat: add sponsor funding and quota monitoring dashboard

@@ -7,6 +7,8 @@ const VARIANT_MAP: Record<
   "default" | "success" | "warning" | "danger" | "secondary" | "simulated"
 > = {
   "LOCAL PASS": "success",
+  "ATLANTIC CONFIRMED": "success",
+  FAILED: "danger",
   READY: "success",
   "ATLANTIC CONFIRMED — read-only": "default",
   SIMULATED: "simulated",

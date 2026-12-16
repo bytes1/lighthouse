@@ -1,4 +1,6 @@
 export type TruthfulStatusLabel =
+  | "ATLANTIC CONFIRMED"
+  | "FAILED"
   | "LOCAL PASS"
   | "ATLANTIC CONFIRMED — read-only"
   | "SIMULATED"
@@ -60,9 +62,10 @@ export interface PrerequisiteRowView {
 }
 
 export interface SecurityLabEvidencePayload {
+  history: import("./boundaryHistory").BoundaryHistory;
   loadedAt: string;
-  assignedQuotasConsumed: number;
-  concurrencyPoolConsumed: number;
+  assignedQuotasConsumed: number | null;
+  concurrencyPoolConsumed: number | null;
   part01P256: EvidenceSectionCard;
   localSimulation: {
     foundry50Tests: EvidenceSectionCard;

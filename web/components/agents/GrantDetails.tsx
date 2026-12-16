@@ -57,7 +57,8 @@ export function GrantDetails({ snapshot }: { snapshot: Snapshot }) {
         <Detail label="Assets spent / cap · base units" value={`${g.assetSpent} / ${g.maxAssetSpend}`} />
         <Detail label="Asset executions" value={String(g.assetExecutions)} />
         <Detail label="Sponsor approval" value={g.sponsorStatusLabel} />
-        <Detail label="Gas spent / approved · PHRS" value={`${formatEther(g.gasSpentWei)} / ${formatEther(g.approvedGasBudget)}`} />
+        <Detail label="Gas budget used / approved · PHRS" value={`${formatEther(g.gasSpentWei)} / ${formatEther(g.approvedGasBudget)}`} />
+        <p className="mt-1 text-xs text-muted-foreground">LighthouseSponsor records maximum fee reservations here. Check receipts for actual charges.</p>
         <Detail label="Sponsored calls / approved" value={`${g.gasTxUsed} / ${g.approvedTxQuota}`} />
         <Detail label="Approved gas per call" value={String(g.approvedMaxGasPerTx)} />
       </div>

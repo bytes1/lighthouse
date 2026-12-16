@@ -99,3 +99,6 @@ ATLANTIC CONFIRMED (read-only) via the local production Next.js server. Network 
 
 ### Part 09 — 2026-12-16
 Existing Atlantic GasKey registry queried read-only through /api/gaskey. Sample lookup returned HTTP 404 (no matching grant). New deployments, grant and revoke broadcasts, sponsor approvals and quota usage NOT RUN. Browser receipt and usage fixtures are SIMULATED.
+
+### Part 10 — 2026-12-16
+ATLANTIC CONFIRMED read-only via the local production sponsorship API at block 34776171. TargetedSponsor locked 999985996526000000000 wei, FaucetSponsor locked 999949362380000000000 wei. LighthouseSponsor locked, committed, cumulatively reserved and uncommitted balances all 0 wei. Registry and custom policy unpaused. Native activation unverified. No new deployment, funding, withdrawal, grant approval, challenge broadcast or quota use.

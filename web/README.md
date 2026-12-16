@@ -1,6 +1,6 @@
 # @lighthouse/web
 
-Lighthouse Passkey Smart Wallet frontend (**Parts 07–08**) built with Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui primitives, Lucide icons, `next-themes`, `qrcode`, and `@lighthouse/sdk`.
+Lighthouse Passkey Smart Wallet frontend (**Parts 07–10**) built with Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui primitives, Lucide icons, `next-themes`, `qrcode`, and `@lighthouse/sdk`.
 
 **Tagline:** *Secure your assets. Empower your agents.*
 
@@ -20,9 +20,9 @@ Lighthouse Passkey Smart Wallet frontend (**Parts 07–08**) built with Next.js 
 - `/dashboard` — Smart Account Overview, Balances (`bigint`), Receive QR & Activity
 - `/wallet` — Deterministic CREATE2 Status, Receive QR, Pure-BigInt Send, EIP-712 Review & Passkey Approval
 - `/agents` — Review a single ERC-20 transfer or approved swap scope, authorize with a wallet passkey, read a grant by public agent address or ID and revoke by ID and version. Token limits use integer base units. Enter only the agent's public address. Signing requires a deployed, unlocked owner wallet and an enabled, funded relayer. The relayer pays for owner changes. Agent gas requests need separate sponsor approval. The browser remembers the last submitted hash and grant ID per wallet and registry for receipt checks. No automatic renewal or rebroadcast.
-- `/sponsorship` — Live Atlantic `SponsorRegistry` & Official Pools (`ATLANTIC CONFIRMED — read-only`)
+- `/sponsorship` — Read-only vault snapshots. Supply distinct public A/B addresses for TargetedSponsor allowances or a public Lighthouse grant ID for approval and budget details. The optional GET parameters for `/api/sponsorship` are `a`, `b` and `grant`. Contract reads share a block tag. The separate gas price quote is current at refresh. Unavailable reads never imply zero. This UI cannot move funds.
 - `/activity` — Submitted Lighthouse Transaction History & Fee Payer Attribution
-- `/security-lab` — Truthful Evidence Ledger (`LOCAL PASS`, `ATLANTIC CONFIRMED — read-only`, `SIMULATED`, `BLOCKED`, `NOT RUN`)
+- `/security-lab` — Reads saved Part 06 case reports and joins confirmed manifest steps to `evidence/receipts/<hash>.json`. The timeline sorts by block and transaction index. Preserve both directories when hosting. Local simulations are separate. No challenge requests are submitted or replayed.
 - `/settings` — Theme Switcher, Passkey Session Lock/Unlock, Metadata Export/Import, Forget Wallet & Disclosed MVP Limits
 
 ## Scripts & Environment

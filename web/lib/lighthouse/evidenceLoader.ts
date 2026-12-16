@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { boundaryHistory } from "./boundaryHistory";
 import path from "node:path";
 import { redactForReport } from "@lighthouse/sdk";
 import type {
@@ -28,22 +29,6 @@ function readJsonSafe(filePath: string): Record<string, unknown> | null {
   }
 }
 
-function mapLiveCaseStatus(raw: string | undefined): TruthfulStatusLabel {
-  switch (raw) {
-    case "ATLANTIC CONFIRMED":
-    case "COMPLETED":
-      return "ATLANTIC CONFIRMED — read-only";
-    case "SIMULATED":
-      return "SIMULATED";
-    case "BLOCKED":
-      return "BLOCKED";
-    case "LOCAL PASS":
-      return "LOCAL PASS";
-    default:
-      return "NOT RUN";
-  }
-}
-
 function mapPrerequisiteStatus(raw: string | undefined): TruthfulStatusLabel {
   if (raw === "READY") return "READY";
   if (raw === "UNKNOWN") return "UNKNOWN";
@@ -70,52 +55,39 @@ export function loadCommittedSecurityLabEvidence(): SecurityLabEvidencePayload {
     ? prereqInner.missingPrerequisites.map(String)
     : [];
 
-  const liveOrPlaceholder = (
-    doc: Record<string, unknown> | null,
-    id: string,
-    title: string,
-    fallbackSummary: string,
-    sourceFile: string,
-    localNote: string
-  ) => {
-    const rawStatus = typeof doc?.status === "string" ? doc.status : undefined;
-    const mapped = mapLiveCaseStatus(rawStatus);
-    const txHash = typeof doc?.txHash === "string" ? doc.txHash : null;
-    const summary =
-      txHash !== null
-        ? `Confirmed live tx ${txHash}`
-        : typeof doc?.note === "string"
-          ? doc.note
-          : fallbackSummary;
+  const history = boundaryHistory(
+    readJsonSafe(path.join(evidenceDir, "part06", "manifest.json")),
+    { "5A": case5A, "5B": case5B, B: caseB, "5C": case5C },
+    hash => readJsonSafe(path.join(evidenceDir, "receipts", `${hash}.json`))
+  );
 
+  function evidenceCard(id: keyof typeof history.statuses, title: string, summary: string,
+    file: string, details: string[]) {
+    const count = history.receipts.filter(row => row.caseId === id).length;
     return {
-      id,
-      title,
-      status: mapped,
-      provenance:
-        txHash !== null ? "ATLANTIC_CONFIRMED_RECEIPT" : "LIVE_EVIDENCE_NOT_EXECUTED",
-      summary,
-      details: [
-        txHash ? `Tx hash: ${txHash}` : "Confirmed live Atlantic tx hash: none",
-        localNote
-      ],
-      sourceFile
+      id, title, status: history.statuses[id], summary,
+      sourceFile: "evidence/part06/" + file,
+      provenance: count ? "PRESERVED_RECEIPTS" : "NO_CONFIRMED_RECEIPTS",
+      details: [`Preserved receipts: ${count}`, ...(count ? details : [])]
     };
-  };
-
+  }
+  const change = (start: unknown, end: unknown) => [start, end].map(value =>
+    typeof value === "string" && /^\d+$/.test(value) ? value : "unknown"
+  ).join(" → ");
   return {
+    history,
     loadedAt: new Date().toISOString(),
-    assignedQuotasConsumed: Number(part04?.assignedQuotasConsumed ?? 0),
-    concurrencyPoolConsumed: Number(part04?.concurrencyPoolConsumed ?? 0),
+    assignedQuotasConsumed: typeof part04?.assignedQuotasConsumed === "number" ? part04.assignedQuotasConsumed : null,
+    concurrencyPoolConsumed: typeof part04?.concurrencyPoolConsumed === "number" ? part04.concurrencyPoolConsumed : null,
     part01P256: {
       id: "part01-p256",
       title: "EIP-7951 P-256 Precompile (0x100)",
       status: p256.status === "ATLANTIC CONFIRMED" ? "ATLANTIC CONFIRMED — read-only" : "UNKNOWN",
       provenance: "PART_01_READ_ONLY_RPC_PROBE",
-      summary: `Valid 160-byte signature returned ${String(p256.validResult ?? "0x01")}; tampered and truncated inputs returned 0x.`,
+      summary: `Valid input returned ${String(p256.validResult ?? "unknown")}. Invalid signature returned ${String(p256.invalidSignatureResult ?? "unknown")}. Short input returned ${String(p256.shortInputResult ?? "unknown")}.`,
       details: [
         `Precompile: ${String(p256.precompileAddress ?? "0x0000000000000000000000000000000000000100")}`,
-        `Estimated gas: ${String(p256.estimatedGas ?? "39911")}`,
+        `Estimated gas: ${String(p256.estimatedGas ?? "unknown")}`,
         `Observed block: ${String((part01?.network as Record<string, unknown> | undefined)?.blockNumber ?? "unknown")}`
       ],
       sourceFile: "evidence/part01-network-probe.json"
@@ -124,7 +96,7 @@ export function loadCommittedSecurityLabEvidence(): SecurityLabEvidencePayload {
       foundry50Tests: {
         id: "foundry-50",
         title: "Foundry Contract Suite (50/50 tests)",
-        status: part04 ? "LOCAL PASS" : "NOT RUN",
+        status: String(part04?.status).startsWith("LOCAL PASS") ? "LOCAL PASS" : "NOT RUN",
         provenance: "LOCAL_FOUNDRY_OSAKA",
         summary:
           "WebAuthnVerifier, LighthouseWallet, LighthouseWalletFactory, LighthouseGasKeyRegistry, and LighthouseSponsor verified locally with fuzz suites (256 runs each).",
@@ -162,38 +134,28 @@ export function loadCommittedSecurityLabEvidence(): SecurityLabEvidencePayload {
       }
     },
     challengeCases: {
-      case5A: liveOrPlaceholder(
-        case5A,
-        "challenge-5a",
-        "Challenge 5A — Identity & Call Isolation",
-        "Account C submits 0x53 request claiming Account A in payerData; awaiting registered BYOA credentials and explicit authorization.",
-        "evidence/part06/5a-identity-isolation.json",
-        "Local Foundry & synthetic SDK proof PASS (isolated in part04 & dry-run)"
-      ),
-      case5B: liveOrPlaceholder(
-        case5B,
-        "challenge-5b",
-        "Challenge 5B — Fee Attribution & Reconciliation",
-        "Interleaved sponsored, direct self-paid willPay, rejected, and reverted calls awaiting live execution.",
-        "evidence/part06/5b-fee-reconciliation.json",
-        "Local Foundry & SDK reconciliation PASS (INCONCLUSIVE when evidence missing)"
-      ),
-      caseBControl: liveOrPlaceholder(
-        caseB,
-        "challenge-b-control",
-        "Account B — Independent Control Transaction",
-        "Clean sponsored Account B execution after Account A boundaries awaiting live execution.",
-        "evidence/part06/account-b-control.json",
-        "Account B preservation guard active before 5B start"
-      ),
-      case5C: liveOrPlaceholder(
-        case5C,
-        "challenge-5c",
-        "Bonus 5C — Concurrency Pool Race (Optional)",
-        "Two competing 0x53 requests targeting 1-slot concurrency micro-pool; awaiting pool credentials.",
-        "evidence/part06/5c-concurrency.json",
-        "Receipt sorting strictly by (blockNumber, transactionIndex) verified locally"
-      )
+      case5A: evidenceCard("5A", "5A · Identity isolation",
+        "Can C claim A’s identity through payerData? Compare the authenticated sender and both allowances.",
+        "5a-identity-isolation.json", [
+          "Isolation verified: " + String((case5A?.evidence as Record<string, unknown>)?.isolationVerified ?? "unknown"),
+          "A allowance (wei): " + change(case5A?.accountABudgetBefore, case5A?.accountABudgetAfter),
+          "C allowance (wei): " + change(case5A?.accountCBudgetBefore, case5A?.accountCBudgetAfter)
+        ]),
+      case5B: evidenceCard("5B", "5B · Fee reconciliation",
+        "Compare sponsored calls, direct willPay calls, rejected requests and application reverts. Check that B retains its allocation.",
+        "5b-fee-reconciliation.json", [
+          "B allowance (wei): " + change(case5B?.accountBQuotaBeforeWei, case5B?.accountBQuotaAfterWei)
+        ]),
+      caseBControl: evidenceCard("B", "B · Independent control",
+        "The control requires a successful transaction with the sponsor identified as the actual payer.",
+        "account-b-control.json", [
+          "B allowance (wei): " + change(caseB?.quotaBeforeWei, caseB?.quotaAfterWei)
+        ]),
+      case5C: evidenceCard("5C", "5C · Concurrent requests · Optional",
+        "Two eligible requests compete for one remaining slot. Compare receipt positions in the same block.",
+        "5c-concurrency.json", [
+          "Same-block invariant demonstrated: " + String(case5C?.sameBlockConcurrencyDemonstrated ?? "unknown")
+        ])
     },
     prerequisites: {
       status: prereqInner.overallStatus
