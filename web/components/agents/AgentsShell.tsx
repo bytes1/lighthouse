@@ -1,335 +1,253 @@
 "use client";
 
-import React, { useState } from "react";
-import { Bot, Clock, KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Fingerprint, KeyRound, Search } from "lucide-react";
+import { isAddress, type Address, type Hex } from "viem";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ContractCodeBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import type { GasKeyViewModel } from "@/lib/lighthouse/types";
-import { type GasKeyDraftInput, validateGasKeyDraft } from "@/lib/utils";
+import { LIGHTHOUSE_WEB_CONFIG as config } from "@/config/lighthouse";
+import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
+import { useWatchedWallet } from "@/hooks/useWatchedWallet";
+import { authenticateBrowserPasskey } from "@/lib/lighthouse/webauthnClient";
+import {
+  calldataFor, decodeGrant, digestFor, grantParams, isGrantId, transactionStatus,
+  type Approval, type GasKeyAction, type GrantForm
+} from "@/lib/lighthouse/gasKeys";
+import { Detail, GrantDetails, Policy, type Snapshot } from "./GrantDetails";
+import { GrantEditor } from "./GrantEditor";
 
-const INITIAL_DRAFT: GasKeyDraftInput = {
-  agentName: "",
-  agentAddress: "",
-  actionKind: "ERC20_TRANSFER",
-  allowedToken: "",
-  allowedRecipient: "",
-  maxAssetSpend: "100",
-  maxSpendPerTx: "25",
-  requestedGasBudgetPhrs: "0.05",
-  requestedTxQuota: "5",
-  expiryHours: "24"
+type Submission = {
+  hash: Hex; grantId: Hex; kind: GasKeyAction["kind"]; status: ReturnType<typeof transactionStatus>;
 };
+type Review = { action: GasKeyAction; approval: Approval | null; digest: Hex | null };
+const now = () => BigInt(Math.floor(Date.now() / 1000));
+const message = (error: unknown) => error instanceof Error ? error.message : "Request failed.";
+
+async function lookup(wallet: Address, key: string): Promise<Snapshot> {
+  if (!isAddress(key) && !isGrantId(key)) throw new Error("Enter an agent address or a 32-byte grant ID.");
+  const result = await fetch(`/api/gaskey?wallet=${wallet}&key=${key}`, { cache: "no-store" });
+  const json = await result.json();
+  if (!result.ok) throw new Error(json.error);
+  const timestamp = BigInt(json.timestamp);
+  return { grant: decodeGrant(json.data, timestamp), timestamp, block: json.block };
+}
 
 export function AgentsShell() {
-  const [draft, setDraft] = useState<GasKeyDraftInput>(INITIAL_DRAFT);
-  const [validationResult, setValidationResult] = useState<{
-    valid: boolean;
-    errors: Record<string, string>;
-  } | null>(null);
+  const owner = usePasskeyWallet();
+  const { watchedAddress } = useWatchedWallet();
+  const wallet = owner.metadata?.walletAddress ?? watchedAddress;
+  return <Management key={wallet ?? "preview"} wallet={wallet} owner={owner} />;
+}
 
-  const { data: network } = useNetworkStatus();
-  const grants: GasKeyViewModel[] = [];
+function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnType<typeof usePasskeyWallet> }) {
+  const { chainState: state, metadata, unlocked, refreshChainState } = owner;
+  const storage = `lighthouse.gaskey.${config.network.chainId}.${config.deployments.gasKeyRegistry}.${wallet}`;
+  const [query, setQuery] = useState("");
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [submission, setSubmission] = useState<Submission | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = submission?.status === "PENDING";
+  const blocker = !metadata || !unlocked ? "Sign in with your wallet passkey to approve changes."
+    : !state?.rpcReachable ? "Waiting for an Atlantic wallet read."
+    : !wallet || !state.wallet.deployed ? "Deploy your passkey wallet before approval."
+    : !state.wallet.ownerVerifiedOnChain || !state.wallet.predictedMatchesFactory || state.wallet.nonce == null
+      ? "Verify your wallet owner and factory prediction before approval."
+    : !state.relayer.enabled || !state.relayer.configured || !state.relayer.relayerAddress
+      ? "The owner relayer is disabled or unconfigured." : null;
 
-  function handleValidateDraft(e: React.FormEvent) {
-    e.preventDefault();
-    setValidationResult(validateGasKeyDraft(draft));
+  const inspect = useCallback(async (key: string) => {
+    if (!wallet) return;
+    setBusy(true);
+    setError("");
+    setSnapshot(null);
+    try {
+      setSnapshot(await lookup(wallet, key));
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }, [wallet]);
+
+  useEffect(() => {
+    if (!wallet) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storage) ?? "null");
+      if (saved && isGrantId(saved.hash) && isGrantId(saved.grantId) &&
+          ["authorize", "revoke"].includes(saved.kind)) {
+        setSubmission({ ...saved, status: transactionStatus(saved.status) });
+        setQuery(saved.grantId);
+        if (saved.status === "CONFIRMED") void inspect(saved.grantId);
+      }
+    } catch { /* Storage is optional for read-only inspection. */ }
+  }, [storage, wallet, inspect]);
+
+  useEffect(() => {
+    if (!submission || !wallet) return;
+    try { localStorage.setItem(storage, JSON.stringify(submission)); }
+    catch { setError("Copy the transaction hash before leaving. Browser storage is unavailable."); }
+    if (submission.status !== "PENDING") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkReceipt(tx: Submission) {
+      try {
+        const response = await fetch(`/api/relay/status?txHash=${tx.hash}`, { cache: "no-store" });
+        const json = await response.json();
+        if (cancelled) return;
+        const status = transactionStatus(json.status);
+        if (status !== "PENDING") {
+          setSubmission({ ...tx, status });
+          void refreshChainState();
+          if (status === "CONFIRMED") void inspect(tx.grantId);
+          else setError("Transaction reverted. Refresh the grant and review the limits before trying again.");
+          return;
+        }
+      } catch {
+        if (!cancelled) setError("Receipt unavailable. Checking the original transaction again.");
+      }
+      if (!cancelled) timer = setTimeout(() => checkReceipt(tx), 10000);
+    }
+    void checkReceipt(submission);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [submission, wallet, storage, inspect, refreshChainState]);
+
+  function prepare(action: GasKeyAction) {
+    setError("");
+    const approval: Approval | null = !blocker && wallet && state?.relayer.relayerAddress && state.wallet.nonce != null
+      ? { ...action, walletAddress: wallet, opNonce: BigInt(state.wallet.nonce),
+          deadline: now() + 300n, allowedRelayer: state.relayer.relayerAddress }
+      : null;
+    setReview({ action, approval, digest: approval && digestFor(approval) });
+  }
+
+  function preview(form: GrantForm) {
+    try { prepare({ kind: "authorize", createParams: grantParams(form, wallet, now()) }); }
+    catch (err) { setError(message(err)); }
+  }
+
+  async function approve() {
+    if (!review?.approval || !review.digest || !metadata || blocker || busy || pending) return;
+    const { approval, digest } = review;
+    setBusy(true);
+    setError("");
+    try {
+      if (approval.deadline <= now() || approval.opNonce.toString() !== state?.wallet.nonce ||
+          approval.allowedRelayer !== state.relayer.relayerAddress ||
+          (approval.kind === "authorize" && approval.createParams.validUntil <= now())) {
+        throw new Error("Approval expired or wallet changed. Review again.");
+      }
+      const { assertion } = await authenticateBrowserPasskey({
+        credentialIdHex: metadata.credentialIdHex, rpId: metadata.rpId, challengeBytes32: digest
+      });
+      const response = await fetch("/api/relay/execute", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chainId: config.network.chainId, walletAddress: wallet,
+          gasKeyCalldata: calldataFor(approval, assertion) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (!isGrantId(result.txHash) || !isGrantId(result.grantId)) throw new Error("Check the wallet nonce before retrying.");
+      setQuery(result.grantId);
+      setSubmission({ hash: result.txHash, grantId: result.grantId, kind: approval.kind, status: "PENDING" });
+      if (result.uncertain) setError("Broadcast uncertain. Tracking the original hash without resubmitting.");
+    } catch (err) {
+      setError(message(err));
+      void refreshChainState();
+    } finally {
+      setBusy(false);
+      setReview(null);
+    }
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-12">
-      {/* Left: GasKey Directory Schema */}
-      <div className="space-y-6 xl:col-span-7">
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>Unified secp256k1 GasKey Directory</CardTitle>
-              <CardDescription>
-                One agent key binds both ERC-20 asset permissions and native sponsor gas policies
-              </CardDescription>
-            </div>
-            <ContractCodeBadge found={network?.contractCode?.gasKeyRegistry} />
+    <div className="space-y-5">
+      {blocker && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">
+          <span>{blocker} You can still preview permissions.</span>
+          <Link className="font-medium text-primary hover:underline" href={!metadata || !unlocked ? "/" : "/wallet"}>
+            {!metadata || !unlocked ? "Sign in" : "View wallet"}
+          </Link>
+        </div>
+      )}
+      {submission && (
+        <div role="status" className="rounded-xl border bg-card p-4 text-sm">
+          {submission.kind === "authorize" ? "Authorization" : "Revocation"} · {submission.status}
+          <a className="mt-1 block break-all font-mono text-xs text-primary hover:underline" target="_blank" rel="noreferrer"
+            href={`${config.network.explorerUrl}/tx/${submission.hash}`}>{submission.hash}</a>
+        </div>
+      )}
+      {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">{error}</p>}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <GrantEditor review={preview} disabled={busy || pending} />
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary" />Inspect a GasKey</CardTitle>
+            <p className="text-xs text-muted-foreground">Look up an active agent or paste a grant ID to check its history. Expired grants must be revoked before creating a replacement.</p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Schema Headers / Empty State */}
-            <div className="overflow-x-auto rounded-xl border border-border/80">
-              <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-3.5 py-2.5">Agent / Address</th>
-                    <th className="px-3.5 py-2.5">Asset Scope</th>
-                    <th className="px-3.5 py-2.5">Asset Budget</th>
-                    <th className="px-3.5 py-2.5">Gas / Quota</th>
-                    <th className="px-3.5 py-2.5">Expiry</th>
-                    <th className="px-3.5 py-2.5">Sponsor / Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {grants.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center">
-                        <div className="mx-auto flex max-w-md flex-col items-center">
-                          <Bot className="h-8 w-8 text-muted-foreground/60" />
-                          <p className="mt-2.5 text-sm font-medium text-foreground">
-                            GasKey grant lookup is not yet available
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry
-                              ? `Registry: ${LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry}`
-                              : "GasKey reads and passkey grant authorization activate once LighthouseGasKeyRegistry is deployed and Part 09 is completed."}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Lifecycle Status Legend */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs">
-                <div className="flex items-center gap-2 font-medium text-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                  Lifecycle States
-                </div>
-                <p className="mt-1 text-muted-foreground">
-                  Tracks <span className="font-mono text-foreground">ACTIVE</span>,{" "}
-                  <span className="font-mono text-foreground">PENDING</span> sponsor consent,{" "}
-                  <span className="font-mono text-foreground">EXPIRED</span>, and{" "}
-                  <span className="font-mono text-foreground">REVOKED</span> keys per wallet.
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs">
-                <div className="flex items-center gap-2 font-medium text-foreground">
-                  <Clock className="h-3.5 w-3.5 text-primary" />
-                  Independent Sponsor Consent
-                </div>
-                <p className="mt-1 text-muted-foreground">
-                  Requested gas budgets stay provisional (`PENDING`) until the sponsor contract admin
-                  approves them independently.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Right: Create GasKey Form Shell */}
-      <div className="xl:col-span-5">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Create GasKey Configuration</CardTitle>
-              <KeyRound className="h-4 w-4 text-primary" />
-            </div>
-            <CardDescription>
-              Draft and validate scoped agent permissions (Passkey signing activates in Part 09)
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleValidateDraft} className="space-y-3.5 text-xs">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="gk-agent-name" className="font-medium text-foreground">
-                    Agent Name
-                  </label>
-                  <Input
-                    id="gk-agent-name"
-                    value={draft.agentName}
-                    onChange={(e) => setDraft({ ...draft, agentName: e.target.value })}
-                    placeholder="Treasury Rebalancer"
-                  />
-                  {validationResult?.errors.agentName && (
-                    <p className="text-[11px] text-rose-500">{validationResult.errors.agentName}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="gk-action" className="font-medium text-foreground">
-                    Permitted Action
-                  </label>
-                  <select
-                    id="gk-action"
-                    value={draft.actionKind}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        actionKind: e.target.value as GasKeyDraftInput["actionKind"]
-                      })
-                    }
-                    className="flex h-10 w-full rounded-xl border border-input bg-background/80 px-3 text-xs text-foreground"
-                  >
-                    <option value="ERC20_TRANSFER">ERC-20 Transfer</option>
-                    <option value="APPROVED_SWAP">Approved DemoSwap</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="gk-agent-addr" className="font-medium text-foreground">
-                  Agent Public Address (`secp256k1`)
-                </label>
-                <Input
-                  id="gk-agent-addr"
-                  value={draft.agentAddress}
-                  onChange={(e) => setDraft({ ...draft, agentAddress: e.target.value })}
-                  placeholder="0x..."
-                  className="font-mono"
-                />
-                {validationResult?.errors.agentAddress && (
-                  <p className="text-[11px] text-rose-500">{validationResult.errors.agentAddress}</p>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="gk-token" className="font-medium text-foreground">
-                    Allowed Token Address
-                  </label>
-                  <Input
-                    id="gk-token"
-                    value={draft.allowedToken}
-                    onChange={(e) => setDraft({ ...draft, allowedToken: e.target.value })}
-                    placeholder="0x..."
-                    className="font-mono"
-                  />
-                  {validationResult?.errors.allowedToken && (
-                    <p className="text-[11px] text-rose-500">{validationResult.errors.allowedToken}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="gk-recipient" className="font-medium text-foreground">
-                    Allowed Recipient
-                  </label>
-                  <Input
-                    id="gk-recipient"
-                    value={draft.allowedRecipient}
-                    onChange={(e) => setDraft({ ...draft, allowedRecipient: e.target.value })}
-                    placeholder="0x..."
-                    className="font-mono"
-                  />
-                  {validationResult?.errors.allowedRecipient && (
-                    <p className="text-[11px] text-rose-500">
-                      {validationResult.errors.allowedRecipient}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="gk-max-asset" className="font-medium text-foreground">
-                    Cumulative Spend Cap
-                  </label>
-                  <Input
-                    id="gk-max-asset"
-                    type="number"
-                    step="any"
-                    value={draft.maxAssetSpend}
-                    onChange={(e) => setDraft({ ...draft, maxAssetSpend: e.target.value })}
-                    className="font-mono"
-                  />
-                  {validationResult?.errors.maxAssetSpend && (
-                    <p className="text-[11px] text-rose-500">{validationResult.errors.maxAssetSpend}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="gk-per-tx" className="font-medium text-foreground">
-                    Max Spend Per Tx
-                  </label>
-                  <Input
-                    id="gk-per-tx"
-                    type="number"
-                    step="any"
-                    value={draft.maxSpendPerTx}
-                    onChange={(e) => setDraft({ ...draft, maxSpendPerTx: e.target.value })}
-                    className="font-mono"
-                  />
-                  {validationResult?.errors.maxSpendPerTx && (
-                    <p className="text-[11px] text-rose-500">{validationResult.errors.maxSpendPerTx}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <label htmlFor="gk-gas" className="font-medium text-foreground">
-                    Gas Budget (PHRS)
-                  </label>
-                  <Input
-                    id="gk-gas"
-                    type="number"
-                    step="any"
-                    value={draft.requestedGasBudgetPhrs}
-                    onChange={(e) => setDraft({ ...draft, requestedGasBudgetPhrs: e.target.value })}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="gk-quota" className="font-medium text-foreground">
-                    Tx Quota
-                  </label>
-                  <Input
-                    id="gk-quota"
-                    type="number"
-                    value={draft.requestedTxQuota}
-                    onChange={(e) => setDraft({ ...draft, requestedTxQuota: e.target.value })}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="gk-expiry" className="font-medium text-foreground">
-                    Expiry (hrs)
-                  </label>
-                  <Input
-                    id="gk-expiry"
-                    type="number"
-                    value={draft.expiryHours}
-                    onChange={(e) => setDraft({ ...draft, expiryHours: e.target.value })}
-                    className="font-mono"
-                  />
-                </div>
-              </div>
-
-              {validationResult?.valid && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-700 dark:text-emerald-300">
-                  Draft scope validated locally. Passkey EIP-712 GasKey signing and submission
-                  activate in Part 09.
-                </div>
-              )}
-
-              <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/40 p-3 text-[11px] text-muted-foreground">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                <span>
-                  On-chain authorization is disabled in Part 07 so no GasKey transactions can be
-                  triggered prematurely.
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button type="submit" variant="secondary" size="sm" className="flex-1">
-                  Validate Scope
-                </Button>
-                <Button type="button" variant="default" size="sm" disabled className="flex-1">
-                  Authorize GasKey (Part 09)
-                </Button>
-              </div>
+            <Detail label="Wallet" value={wallet ?? "Sign in or watch a wallet"} />
+            <Detail label="Registry" value={config.deployments.gasKeyRegistry ?? "Unavailable"} />
+            <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void inspect(query.trim()); }}>
+              <Input disabled={busy || pending} className="min-w-0 text-xs" aria-label="Agent address or grant ID" placeholder="Agent address or grant ID"
+                value={query} onChange={e => { setQuery(e.target.value); setSnapshot(null); }} />
+              <Button disabled={!wallet || busy || pending} aria-label="Read grant" size="icon" className="shrink-0"><Search className="size-4" /></Button>
             </form>
+            {snapshot && (
+              <>
+                <GrantDetails snapshot={snapshot} />
+                {!snapshot.grant.revoked && (
+                  <Button variant="destructive" disabled={busy || pending || Boolean(blocker)} className="w-full"
+                    onClick={() => prepare({ kind: "revoke", grantId: snapshot.grant.grantId, expectedAuthVersion: snapshot.grant.authVersion })}>
+                    Review revocation
+                  </Button>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
+      <Dialog open={!!review} onOpenChange={open => { if (!open && !busy) setReview(null); }}>
+        {review && (
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{review.action.kind === "authorize" ? "Review agent permissions" : "Permanently revoke GasKey?"}</DialogTitle>
+              <DialogDescription>
+                {review.action.kind === "authorize"
+                  ? "The agent may spend within these limits without another passkey prompt. Sponsor consent is separate."
+                  : "This stops future use of this grant. Completed transactions cannot be undone."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-w-0">
+              <Detail label="Atlantic · 688689" value={wallet ?? "Preview only"} />
+              {review.action.kind === "authorize" ? <Policy policy={review.action.createParams} /> : (
+                <>
+                  <Detail label="Grant ID" value={review.action.grantId} />
+                  <Detail label="Agent" value={snapshot?.grant.agent ?? ""} />
+                  <Detail label="Version" value={String(review.action.expectedAuthVersion)} />
+                </>
+              )}
+              {review.approval && review.digest && (
+                <>
+                  <Detail label="Fee payer · owner relayer" value={review.approval.allowedRelayer} />
+                  <Detail label="Wallet nonce" value={String(review.approval.opNonce)} />
+                  <Detail label="Sign before" value={new Date(Number(review.approval.deadline) * 1000).toISOString()} />
+                  <Detail label="EIP-712 digest" value={review.digest} />
+                </>
+              )}
+            </div>
+            {blocker && <p className="text-xs text-muted-foreground">{blocker}</p>}
+            <Button disabled={busy || !!blocker || !review.approval} onClick={approve}
+              variant={review.action.kind === "revoke" ? "destructive" : "default"}>
+              <Fingerprint className="size-4" /> {busy ? "Waiting for approval…" : review.action.kind === "revoke" ? "Revoke with passkey" : "Authorize with passkey"}
+            </Button>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

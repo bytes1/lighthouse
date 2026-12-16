@@ -183,14 +183,14 @@ export function DashboardView() {
 
               <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Active GasKeys</span>
+                  <span>Agent GasKeys</span>
                   <Bot className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <p className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
-                  Unavailable
+                  <Link href="/agents" className="text-primary hover:underline">Manage keys</Link>
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Grant lookup pending
+                  Check usage or revoke access
                 </p>
               </div>
 

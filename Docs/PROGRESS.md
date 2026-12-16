@@ -12,7 +12,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 06 | BLOCKED (TOOLING & LOCAL TESTS PASS + READ-ONLY CHECK ATLANTIC CONFIRMED; LIVE 5A/5B/B/5C BLOCKED) | `verify:boundaries` CLI (`--check`, `--dry-run`, `--execute` safety gate), `boundaries.ts` (`37/37` SDK Vitest `LOCAL PASS`, `8/8` `LighthouseSponsorTest` `LOCAL PASS`), `evidence/part06/prerequisites.json` (`ATLANTIC CONFIRMED` at block `34711811` + missing BYOA creds/activation `BLOCKED`), `evidence/part06/dry-run/dry-run-report.json` (`SIMULATED`); `0` assigned quota consumed |
 | 07 | LOCAL PASS (BUILD + TESTS + SSR + READ-ONLY ATLANTIC API CONFIRMED; INTERACTIVE CHROME CHECK BLOCKED) | `web/` Next.js 15.5.29 App Router + TypeScript + Tailwind + shadcn/ui + `next-themes`, 8 routes & 3 stateless API routes (`database: "none"`), `typecheck`/`vitest` `4/4`/`next build` (`LOCAL PASS`), HTTP `200` on all 8 routes + live `/api/network/status` at block `34713761` (`ATLANTIC CONFIRMED — read-only`), zero `.next/static` secret exposure; headless Chrome DevTools check `BLOCKED` (`DevToolsActivePort` absent) |
 | 08 | LOCAL PASS (WEBAUTHN VIRTUAL AUTHENTICATOR + RELAYER TESTS + BUILD PASS; LIVE ATLANTIC DEPLOY & PHYSICAL BIOMETRIC TX BLOCKED) | SDK `passkeyWallet.ts` browser-safe (`37/37` Vitest `LOCAL PASS`), `@lighthouse/web` `9/9` Vitest (`LOCAL PASS`), `next build` clean, Playwright Chrome Virtual WebAuthn E2E pass (`consoleErrors=0`, `360/768/1440/1920`, theme reload persistence, P-256 create + EIP-712 send review & passkey sig); live Atlantic wallet deploy/relay & physical Windows Hello/TouchID `BLOCKED` |
-| 09 | NOT RUN | GasKey management |
+| 09 | LOCAL PASS · live writes BLOCKED | Passkey authorization and revocation, registry lookup, pending receipt recovery, separate asset and sponsorship limits. Virtual browser flow with SIMULATED relay and registry. |
 | 10 | NOT RUN | Sponsor dashboard and Security Lab |
 | 11 | NOT RUN | Autonomous agent |
 | 12 | NOT RUN | Deployment and submission |
@@ -259,3 +259,10 @@ ATLANTIC CONFIRMED — all four core contracts deployed, factory implementation 
 
 ### Frontend contract connection (2026-12-16)
 LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome checked Settings, Dashboard, Wallet, Sponsorship and Agents using responses captured from the production Next.js API. ATLANTIC CONFIRMED (read-only) — all four contract addresses returned code and the SDK prediction matched the factory for a sample identity. No transactions or quota use.
+
+### Part 09 — GasKey management (2026-12-16)
+- LOCAL PASS — pnpm --dir web test (14/14), pnpm --dir web typecheck, pnpm --dir web build. The first typecheck of the new test fixture widened an address to string. Preserving literal types fixed it.
+- LOCAL PASS — Foundry 1.9.0 in WSL Ubuntu-22.04, forge test --hardfork osaka --match-contract GasKeyTest -vv (10/10 including two 256-run fuzz tests).
+- LOCAL PASS — pnpm --dir web exec node scripts/e2e-gaskey.mjs with Chrome virtual WebAuthn and SIMULATED wallet, relay, receipts and registry. Covered authorize, pending reload, sponsor pending, revoke. Separate preview check passed at 320, 390 and 1440 pixels after correcting the test button locator.
+- ATLANTIC CONFIRMED read-only registry lookup returned no matching grant. Live owner writes BLOCKED. No assigned quotas or concurrency slots consumed. No Part 10 work.
+- Suggested commit — feat: add passkey-authorized GasKey management dashboard

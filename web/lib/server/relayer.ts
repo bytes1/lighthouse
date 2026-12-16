@@ -1,6 +1,7 @@
 import {
   type Address,
   type Hex,
+  decodeFunctionData,
   decodeFunctionResult,
   encodeFunctionData,
   getAddress,
@@ -12,6 +13,7 @@ import {
   size
 } from "viem";
 import {
+  buildEip1167InitCode,
   buildSponsoredTransactionRequest,
   callReadOnly,
   computeOwnerOperationDigest,
@@ -19,6 +21,8 @@ import {
   encodeCreateWalletCalldata,
   encodeExecuteWithPasskeyCalldata,
   getBalance,
+  getCode,
+  getRpcChainId,
   getTransactionCount,
   isValidP256PublicKey,
   type JsonRpcTransport,
@@ -36,6 +40,7 @@ import {
   ZERO_ADDRESS
 } from "@lighthouse/sdk";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { calldataFor, digestFor, type Approval } from "@/lib/lighthouse/gasKeys";
 import type { FeePayerStatus } from "@/lib/lighthouse/activityStore";
 
 if (typeof window !== "undefined") {
@@ -521,6 +526,7 @@ async function signAndBroadcastRelayerTx(params: {
   if (outcome.status !== "BROADCASTED") {
     return {
       ok: false,
+      txHash: outcome.status === "AMBIGUOUS_SUBMISSION" ? outcome.expectedTxHash : undefined,
       feePayerStatus:
         outcome.status === "AMBIGUOUS_SUBMISSION"
           ? "FEE_ATTRIBUTION_INCONCLUSIVE"
@@ -530,6 +536,77 @@ async function signAndBroadcastRelayerTx(params: {
   }
 
   return { ok: true, txHash: outcome.txHash, feePayerStatus };
+}
+
+// GasKey relays only pay for these two owner methods. Sponsorship of subsequent
+// agent actions is an independent registry decision.
+export async function relayGasKey(
+  transport: JsonRpcTransport,
+  settings: RelayerEnvSettings,
+  body: Record<string, unknown>,
+  now = BigInt(Math.floor(Date.now() / 1000))
+) {
+  const { walletFactory, gasKeyRegistry } = LIGHTHOUSE_WEB_CONFIG.deployments;
+  const chainId = LIGHTHOUSE_WEB_CONFIG.network.chainId;
+  if (!settings.enabled || !settings.signer || !walletFactory || !gasKeyRegistry ||
+      body.chainId !== chainId || typeof body.walletAddress !== "string" ||
+      !isAddress(body.walletAddress) || !isHex(body.gasKeyCalldata)) {
+    throw new Error("Invalid GasKey request or unavailable relayer.");
+  }
+  const wallet = getAddress(body.walletAddress);
+  const relayer = settings.signer.address;
+  const decoded = decodeFunctionData({ abi: LIGHTHOUSE_WALLET_ABI, data: body.gasKeyCalldata });
+  let action: Approval;
+  let assertion: WebAuthnAssertion;
+  let digestMethod: string;
+  let digestArgs: readonly unknown[];
+  if (decoded.functionName === "authorizeGasKey") {
+    const [createParams, opNonce, deadline, allowedRelayer, signature] = decoded.args;
+    action = { kind: "authorize", walletAddress: wallet, createParams, opNonce, deadline, allowedRelayer };
+    assertion = signature;
+    digestMethod = "getCreateGasKeyDigest";
+    digestArgs = [createParams, opNonce, deadline, allowedRelayer];
+  } else if (decoded.functionName === "revokeGasKey") {
+    const [grantId, expectedAuthVersion, opNonce, deadline, allowedRelayer, signature] = decoded.args;
+    action = { kind: "revoke", walletAddress: wallet, grantId, expectedAuthVersion, opNonce, deadline, allowedRelayer };
+    assertion = signature;
+    digestMethod = "getRevokeGasKeyDigest";
+    digestArgs = [grantId, expectedAuthVersion, opNonce, deadline, allowedRelayer];
+  } else {
+    throw new Error("Unsupported GasKey method.");
+  }
+  if (action.allowedRelayer !== getAddress(relayer) || action.deadline <= now ||
+      action.deadline > now + 600n || calldataFor(action, assertion) !== body.gasKeyCalldata) {
+    throw new Error("Invalid relayer, deadline or encoding.");
+  }
+  if (Number(await getRpcChainId(transport)) !== chainId) throw new Error("Wrong network.");
+  // Factory.isDeployed checks only code length. Require the exact proxy runtime.
+  const [implementation, runtime] = await Promise.all([
+    readContract<Address>(transport, walletFactory, LIGHTHOUSE_WALLET_FACTORY_ABI, "implementation"),
+    getCode(transport, wallet)
+  ]);
+  if (runtime.toLowerCase() !== "0x" + buildEip1167InitCode(implementation).slice(22)) {
+    throw new Error("Untrusted wallet.");
+  }
+  const [nonce, registry, digest] = await Promise.all([
+    readContract<bigint>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "nonce"),
+    readContract<Address>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "gasKeyRegistry"),
+    readContract<Hex>(transport, wallet, LIGHTHOUSE_WALLET_ABI, digestMethod, digestArgs)
+  ]);
+  if (nonce !== action.opNonce || registry !== getAddress(gasKeyRegistry) || digest !== digestFor(action)) {
+    throw new Error("Stale or mismatched GasKey approval.");
+  }
+  const data = body.gasKeyCalldata;
+  // The wallet checks the signature and the registry checks revocation/version and policy bounds.
+  const simulation = await callReadOnly(transport, wallet, data, relayer);
+  const grantId = action.kind === "authorize"
+    ? decodeFunctionResult({ abi: LIGHTHOUSE_WALLET_ABI, functionName: "authorizeGasKey", data: simulation })
+    : action.grantId;
+  const result = await signAndBroadcastRelayerTx({
+    transport, settings, to: wallet, data,
+    gasLimit: action.kind === "authorize" ? 950_000n : 450_000n
+  });
+  return { ...result, grantId };
 }
 
 export async function validateAndRelayDeployWallet(params: {

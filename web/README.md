@@ -19,7 +19,7 @@ Lighthouse Passkey Smart Wallet frontend (**Parts 07–08**) built with Next.js 
 - `/` — Passkey Wallet Onboarding, Sign-In, Metadata Import & Capability Check
 - `/dashboard` — Smart Account Overview, Balances (`bigint`), Receive QR & Activity
 - `/wallet` — Deterministic CREATE2 Status, Receive QR, Pure-BigInt Send, EIP-712 Review & Passkey Approval
-- `/agents` — Unified GasKey Directory & Draft Scope Validation (signing activates in Part 09)
+- `/agents` — Review a single ERC-20 transfer or approved swap scope, authorize with a wallet passkey, read a grant by public agent address or ID and revoke by ID and version. Token limits use integer base units. Enter only the agent's public address. Signing requires a deployed, unlocked owner wallet and an enabled, funded relayer. The relayer pays for owner changes. Agent gas requests need separate sponsor approval. The browser remembers the last submitted hash and grant ID per wallet and registry for receipt checks. No automatic renewal or rebroadcast.
 - `/sponsorship` — Live Atlantic `SponsorRegistry` & Official Pools (`ATLANTIC CONFIRMED — read-only`)
 - `/activity` — Submitted Lighthouse Transaction History & Fee Payer Attribution
 - `/security-lab` — Truthful Evidence Ledger (`LOCAL PASS`, `ATLANTIC CONFIRMED — read-only`, `SIMULATED`, `BLOCKED`, `NOT RUN`)
@@ -32,6 +32,7 @@ pnpm dev:web
 pnpm typecheck:web
 pnpm test:web
 pnpm build:web
+pnpm --dir web exec node scripts/e2e-gaskey.mjs  # Local Chrome, virtual passkey, simulated relay and registry
 pnpm --filter @lighthouse/web test:e2e   # Requires running server on http://localhost:3000 + local Chrome
 ```
 

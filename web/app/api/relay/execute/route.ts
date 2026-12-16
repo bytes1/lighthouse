@@ -4,6 +4,7 @@ import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import {
   checkRelayerSecurityGates,
   readRelayerEnvSettings,
+  relayGasKey,
   validateAndRelayOwnerOperation
 } from "@/lib/server/relayer";
 
@@ -35,6 +36,22 @@ export async function POST(request: NextRequest) {
   const transport = createHttpJsonRpcTransport(LIGHTHOUSE_WEB_CONFIG.network.rpcUrl, {
     timeoutMs: 10_000
   });
+  if (parsedBody?.gasKeyCalldata !== undefined) {
+    if (!request.headers.get("origin") || !request.headers.get("host")) {
+      return NextResponse.json({ error: "Origin required." }, { status: 403 });
+    }
+    try {
+      const result = await relayGasKey(transport, settings, parsedBody);
+      if (!result.txHash) {
+        return NextResponse.json({ error: "Relay rejected. Check relayer funds and transaction limits." }, { status: 502 });
+      }
+      return NextResponse.json({
+        txHash: result.txHash, grantId: result.grantId, uncertain: !result.ok
+      }, { status: result.ok ? 200 : 202 });
+    } catch {
+      return NextResponse.json({ error: "GasKey validation or simulation failed. Refresh the wallet and grant before reviewing again." }, { status: 400 });
+    }
+  }
   const result = await validateAndRelayOwnerOperation({
     transport,
     settings,

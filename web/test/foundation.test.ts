@@ -10,8 +10,7 @@ import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "../config/
 import { loadCommittedSecurityLabEvidence } from "../lib/lighthouse/evidenceLoader";
 import {
   formatWeiToPhrs,
-  validateAddressInput,
-  validateGasKeyDraft
+  validateAddressInput
 } from "../lib/utils";
 
 function collectSourceFiles(dir: string, acc: string[] = []): string[] {
@@ -49,7 +48,7 @@ describe("Lighthouse web foundation (Part 07)", () => {
     })).toBe(false);
   });
 
-  it("validates watched wallet addresses, formats PHRS balances, and checks GasKey drafts", () => {
+  it("validates watched wallet addresses and formats PHRS balances", () => {
     expect(validateAddressInput("").valid).toBe(false);
     expect(validateAddressInput("0x1234").valid).toBe(false);
     const okAddr = validateAddressInput("0x6971878d08a820dcd2ac83a879752788ade4f6c5");
@@ -59,35 +58,6 @@ describe("Lighthouse web foundation (Part 07)", () => {
     expect(formatWeiToPhrs(null)).toBe("Unavailable");
     expect(formatWeiToPhrs("1000000000000000000")).toBe("1.00");
     expect(formatWeiToPhrs("1250000000000000000", 2)).toBe("1.25");
-
-    const invalidDraft = validateGasKeyDraft({
-      agentName: "",
-      agentAddress: "bad",
-      actionKind: "ERC20_TRANSFER",
-      allowedToken: "",
-      allowedRecipient: "bad",
-      maxAssetSpend: "10",
-      maxSpendPerTx: "20",
-      requestedGasBudgetPhrs: "0",
-      requestedTxQuota: "0",
-      expiryHours: "0"
-    });
-    expect(invalidDraft.valid).toBe(false);
-    expect(Object.keys(invalidDraft.errors).length).toBeGreaterThanOrEqual(5);
-
-    const validDraft = validateGasKeyDraft({
-      agentName: "Treasury Agent",
-      agentAddress: "0x1111111111111111111111111111111111111111",
-      actionKind: "ERC20_TRANSFER",
-      allowedToken: "0x2222222222222222222222222222222222222222",
-      allowedRecipient: "0x3333333333333333333333333333333333333333",
-      maxAssetSpend: "100",
-      maxSpendPerTx: "25",
-      requestedGasBudgetPhrs: "0.05",
-      requestedTxQuota: "3",
-      expiryHours: "24"
-    });
-    expect(validDraft.valid).toBe(true);
   });
 
   it("loads committed public evidence with truthful labels and never marks synthetic dry-run as Atlantic confirmed", () => {

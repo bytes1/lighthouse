@@ -5,7 +5,7 @@ export default function AgentsPage() {
   return (
     <AppShell
       title="Agent GasKeys"
-      subtitle="Unified secp256k1 agent keys binding asset budgets and sponsor gas policies"
+      subtitle="Set spending limits, inspect on-chain usage and revoke access with your passkey."
     >
       <AgentsShell />
     </AppShell>

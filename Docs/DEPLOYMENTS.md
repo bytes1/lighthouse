@@ -96,3 +96,6 @@ Factory-created LighthouseWallet implementation `0x5Edbdd9b39F503E400A728cdBE984
 
 ### Frontend connection — 2026-12-16
 ATLANTIC CONFIRMED (read-only) via the local production Next.js server. Network status reported block 34774942 and code for all four Part 04 contracts. Wallet state returned the factory implementation recorded above and a matching SDK and factory prediction for a sample identity. Frontend hosting and new transactions NOT RUN.
+
+### Part 09 — 2026-12-16
+Existing Atlantic GasKey registry queried read-only through /api/gaskey. Sample lookup returned HTTP 404 (no matching grant). New deployments, grant and revoke broadcasts, sponsor approvals and quota usage NOT RUN. Browser receipt and usage fixtures are SIMULATED.

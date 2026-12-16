@@ -83,16 +83,3 @@ export interface SecurityLabEvidencePayload {
     missingPrerequisites: string[];
   };
 }
-
-export interface GasKeyViewModel {
-  grantId: string;
-  agentName: string;
-  agentAddress: `0x${string}`;
-  assetPermissions: string;
-  spendingBudget: string;
-  gasBudget: string;
-  txQuota: string;
-  expiration: string;
-  sponsorApproval: "PENDING" | "APPROVED" | "REVOKED" | "NONE";
-  lifecycleStatus: "ACTIVE" | "PENDING" | "EXPIRED" | "REVOKED";
-}
