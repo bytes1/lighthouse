@@ -94,10 +94,10 @@ sequenceDiagram
     Owner->>Wallet: 2. authorizeGasKey(config, passkeyProof)
     Wallet->>Registry: Register asset caps (sponsorStatus = PENDING)
     Note over Registry,Sponsor: Owner cannot self-approve sponsor funds
-    Sponsor->>Registry: 3. approveGasKeySponsorship(grantId, gasBudget, maxGasPerTx, txQuota)
-    Agent->>Wallet: 4. Native 0x53 tx -> executeWithGasKey(AgentOperation)
-    Note over Sponsor,Wallet: Sponsor pays gas if willPay == true; Wallet enforces asset caps on-chain
-    Owner-->>Registry: revokeGasKey(grantId) permanently disables both asset & gas rights
+    Sponsor->>Registry: 3. approveSponsorship(grantId, gasBudget, maxGasPerTx, txQuota)
+    Agent->>Wallet: 4. Native 0x53 tx calls executeWithGasKey(AgentOperation)
+    Note over Sponsor,Wallet: Sponsor pays gas when willPay succeeds and Wallet enforces asset caps on-chain
+    Owner-->>Wallet: revokeGasKey(grantId) permanently disables both asset and gas rights
 ```
 
 1. **Create Passkey Wallet:** Your wallet address is deterministically computed via `CREATE2` from your device's P-256 public key `(qx, qy)` and salt—so you can receive assets even before deploying.
