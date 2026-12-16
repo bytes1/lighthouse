@@ -1,0 +1,21 @@
+{
+  "name": "@lighthouse/agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "agent": "pnpm run build && node dist/cli.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lighthouse/sdk": "workspace:*",
+    "ai": "^6.0.0",
+    "viem": "^2.21.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

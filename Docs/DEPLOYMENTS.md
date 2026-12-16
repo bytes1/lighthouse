@@ -102,3 +102,6 @@ Existing Atlantic GasKey registry queried read-only through /api/gaskey. Sample 
 
 ### Part 10 — 2026-12-16
 ATLANTIC CONFIRMED read-only via the local production sponsorship API at block 34776171. TargetedSponsor locked 999985996526000000000 wei, FaucetSponsor locked 999949362380000000000 wei. LighthouseSponsor locked, committed, cumulatively reserved and uncommitted balances all 0 wei. Registry and custom policy unpaused. Native activation unverified. No new deployment, funding, withdrawal, grant approval, challenge broadcast or quota use.
+
+### Part 11 — 2026-12-16
+No deployments, funding, approvals or live broadcasts. No assigned quota or pool use. Mock pair deployment, liquidity and independent sponsorship remain BLOCKED for live acceptance. evidence/part11/demo.jsonl is SIMULATED with no receipt, fee or verified payer.

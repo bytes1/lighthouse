@@ -1,0 +1,15 @@
+{
+  "wallet": "REPLACE_WITH_PASSKEY_WALLET",
+  "agent": "REPLACE_WITH_INDEPENDENT_AGENT",
+  "tokenIn": "REPLACE_WITH_MOCK_INPUT",
+  "tokenOut": "REPLACE_WITH_MOCK_OUTPUT",
+  "adapter": "REPLACE_WITH_DEMO_SWAP",
+  "grantId": "REPLACE_WITH_ACTIVE_GRANT_ID",
+  "amountIn": "1000000",
+  "refillBelow": "3000000000000000000",
+  "minimumOut": "1900000000000000000",
+  "slippageBps": 50,
+  "gasLimit": "450000",
+  "maxFeePerGas": "10000000000",
+  "maxReservationWei": "5000000000000000"
+}

@@ -14,7 +14,7 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
 | 08 | LOCAL PASS (WEBAUTHN VIRTUAL AUTHENTICATOR + RELAYER TESTS + BUILD PASS; LIVE ATLANTIC DEPLOY & PHYSICAL BIOMETRIC TX BLOCKED) | SDK `passkeyWallet.ts` browser-safe (`37/37` Vitest `LOCAL PASS`), `@lighthouse/web` `9/9` Vitest (`LOCAL PASS`), `next build` clean, Playwright Chrome Virtual WebAuthn E2E pass (`consoleErrors=0`, `360/768/1440/1920`, theme reload persistence, P-256 create + EIP-712 send review & passkey sig); live Atlantic wallet deploy/relay & physical Windows Hello/TouchID `BLOCKED` |
 | 09 | LOCAL PASS · live writes BLOCKED | Passkey authorization and revocation, registry lookup, pending receipt recovery, separate asset and sponsorship limits. Virtual browser flow with SIMULATED relay and registry. |
 | 10 | LOCAL PASS · ATLANTIC CONFIRMED (read-only) · live isolation BLOCKED | Sponsor snapshots, A/B allowance lookup, grant consent and receipt timeline. No Part 06 live receipts yet. |
-| 11 | NOT RUN | Autonomous agent |
+| 11 | LOCAL PASS / LIVE BLOCKED | One DemoSwap refill agent, simulated non-AI evidence |
 | 12 | NOT RUN | Deployment and submission |
 
 ## Phase record template
@@ -272,3 +272,8 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 - Production Next.js API and headless Chrome checked the dashboard, fee estimate and Security Lab tabs. No horizontal overflow at 320, 390 or 1440 pixels. ATLANTIC CONFIRMED read-only vault snapshot at block 34776171. Allowance and grant policy test data were SIMULATED.
 - UI acceptance met for read-only monitoring. Live quota isolation remains BLOCKED on approved Part 06 receipts. No wallet writes, admin operations or assigned quota use.
 - Suggested commit — feat: add sponsor funding and quota monitoring dashboard
+
+### Part 11 — 2026-12-16
+- LOCAL PASS on Windows with Node 25.2.1 and pnpm 12.26.0. pnpm --dir agents run build passed, pnpm --dir agents test passed 26 tests including runtime pins and mocked AI decisions, pnpm test:sdk passed 37 tests.
+- pnpm run agent demo part11-local produced evidence/part11/demo.jsonl (SIMULATED, deterministic non-AI). Live model and sponsored execution NOT RUN. Real payer and on-chain limit acceptance BLOCKED.
+- Suggested commit — feat: integrate autonomous gasless trading agent

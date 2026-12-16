@@ -5,6 +5,7 @@
 *.key
 *.pem
 evidence/private/
+/agents/job.json
 
 # Dependencies & Build Outputs
 node_modules/

@@ -1,0 +1,6 @@
+{"at":"2026-12-16T11:06:05.288Z","event":"start","mode":"SIMULATED","controller":"deterministic non-AI"}
+{"at":"2026-12-16T11:06:05.431Z","event":"read","output":"0","refillBelow":"3000000000000000000","assetLeft":"4000000","gasLeft":"20000000000000000","callsLeft":3}
+{"at":"2026-12-16T11:06:05.480Z","event":"quote","amountIn":"1000000","quote":"2000000000000000000","minimumOut":"1990000000000000000"}
+{"at":"2026-12-16T11:06:05.529Z","event":"simulate","output":"2000000000000000000","reservationWei":"4500000000000000"}
+{"at":"2026-12-16T11:06:05.578Z","event":"execute","attempted":true}
+{"at":"2026-12-16T11:06:05.627Z","event":"status","status":"SIMULATED","executed":true,"broadcast":false,"actualFeeWei":null,"payer":"UNKNOWN"}

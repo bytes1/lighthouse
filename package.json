@@ -7,6 +7,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "agent": "pnpm --filter @lighthouse/agent run agent",
     "verify:network": "node scripts/verify-network.mjs",
     "verify:boundaries": "node scripts/verify-boundaries.mjs",
     "harness:webauthn": "node scripts/webauthn-harness/server.mjs",
