@@ -14,6 +14,7 @@
     "build:sdk": "pnpm --filter @lighthouse/sdk build",
     "test:sdk": "pnpm --filter @lighthouse/sdk test",
     "dev:web": "pnpm --filter @lighthouse/web dev",
+    "relay:local": "node scripts/local-owner-relay.mjs",
     "build:web": "pnpm --filter @lighthouse/web build",
     "typecheck:web": "pnpm --filter @lighthouse/web typecheck",
     "test:web": "pnpm --filter @lighthouse/web test",

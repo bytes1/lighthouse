@@ -6,6 +6,7 @@ export interface PublicDeploymentConfig {
   gasKeyRegistry: `0x${string}` | null;
   lighthouseSponsor: `0x${string}` | null;
   mockUsdc: `0x${string}` | null;
+  mockCredit: `0x${string}` | null;
   demoSwap: `0x${string}` | null;
 }
 
@@ -31,6 +32,17 @@ const overrides = {
   lighthouseSponsor: process.env.NEXT_PUBLIC_LIGHTHOUSE_SPONSOR
 };
 const core = Object.values(overrides).some(value => value?.trim()) ? overrides : ATLANTIC_CORE;
+const customPair = {
+  mockUsdc: process.env.NEXT_PUBLIC_LIGHTHOUSE_MOCK_USDC,
+  mockCredit: process.env.NEXT_PUBLIC_LIGHTHOUSE_MOCK_CREDIT,
+  demoSwap: process.env.NEXT_PUBLIC_LIGHTHOUSE_DEMO_SWAP
+};
+const pair = core !== ATLANTIC_CORE || Object.values(customPair).some(value => value?.trim())
+  ? customPair : {
+    mockUsdc: "0x8118DaE718cd039231B18b9EbD086B50312af919",
+    mockCredit: "0xca39c24A1f85202C712312a911429bEa77a4D82A",
+    demoSwap: "0xc8Ce90aa2ACf131610c18726447c58776cE109ff"
+  };
 
 export const LIGHTHOUSE_WEB_CONFIG = {
   appName: "Lighthouse",
@@ -59,8 +71,9 @@ export const LIGHTHOUSE_WEB_CONFIG = {
     walletFactory: optionalPublicAddress(core.walletFactory),
     gasKeyRegistry: optionalPublicAddress(core.gasKeyRegistry),
     lighthouseSponsor: optionalPublicAddress(core.lighthouseSponsor),
-    mockUsdc: optionalPublicAddress(process.env.NEXT_PUBLIC_LIGHTHOUSE_MOCK_USDC),
-    demoSwap: optionalPublicAddress(process.env.NEXT_PUBLIC_LIGHTHOUSE_DEMO_SWAP)
+    mockUsdc: optionalPublicAddress(pair.mockUsdc),
+    mockCredit: optionalPublicAddress(pair.mockCredit),
+    demoSwap: optionalPublicAddress(pair.demoSwap)
   } satisfies PublicDeploymentConfig
 };
 

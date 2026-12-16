@@ -45,6 +45,25 @@ const RELAYER_PK =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" as const;
 
 describe("Part 08 passkey wallet flow & relayer security", () => {
+  it("restricts the local signer to the existing wallet and exact localhost origin", async () => {
+    const env = { RELAYER_ENABLED: "true", RELAYER_PRIVATE_KEY: RELAYER_PK,
+      RELAYER_LOCAL_WALLET: RECIPIENT_ADDR, RELAYER_SPONSOR_ADDRESS: TOKEN_ADDR };
+    const settings = readRelayerEnvSettings(env);
+    expect(settings.sponsorAddress).toBeNull();
+    expect(readRelayerEnvSettings({ ...env, RELAYER_LOCAL_WALLET: "" }).enabled).toBe(false);
+    const gate = { settings, clientKey: "local", authTokenHeader: null, bodyBytes: 1,
+      originHeader: "http://localhost:3000", hostHeader: "localhost:3000" };
+    expect(checkRelayerSecurityGates(gate).ok).toBe(true);
+    for (const originHeader of [null, "https://localhost:3000", "http://127.0.0.1:3000"]) {
+      expect(checkRelayerSecurityGates({ ...gate, originHeader }).code).toBe("LOCAL_ORIGIN_REQUIRED");
+    }
+    const transport: JsonRpcTransport = { endpoint: "mock", async request() { throw Error("unexpected RPC"); } };
+    const common = { settings, transport, trustedFactoryAddress: FACTORY_ADDR, expectedChainId: 688689 };
+    expect((await validateAndRelayDeployWallet({ ...common, body: {} })).code).toBe("DEPLOY_DISABLED");
+    expect((await validateAndRelayOwnerOperation({ ...common,
+      body: { walletAddress: TOKEN_ADDR, chainId: 688689 } })).code).toBe("WALLET_OUT_OF_SCOPE");
+  });
+
   it("reads the Atlantic factory implementation and rejects another chain before contract calls", async () => {
     let chain = "0xa8231";
     const calls: string[] = [];

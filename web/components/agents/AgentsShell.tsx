@@ -57,6 +57,8 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
     : !wallet || !state.wallet.deployed ? "Deploy your passkey wallet before approval."
     : !state.wallet.ownerVerifiedOnChain || !state.wallet.predictedMatchesFactory || state.wallet.nonce == null
       ? "Verify your wallet owner and factory prediction before approval."
+    : state.relayer.localWallet && state.relayer.localWallet !== wallet
+      ? "This relayer is restricted to a different wallet."
     : !state.relayer.enabled || !state.relayer.configured || !state.relayer.relayerAddress
       ? "The owner relayer is disabled or unconfigured." : null;
 
@@ -234,6 +236,9 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
               {review.approval && review.digest && (
                 <>
                   <Detail label="Fee payer · owner relayer" value={review.approval.allowedRelayer} />
+                  {state?.relayer.localWallet && (
+                    <Detail label="Maximum relayer fee" value={review.action.kind === "revoke" ? "0.0045 test PHRS" : "0.0095 test PHRS"} />
+                  )}
                   <Detail label="Wallet nonce" value={String(review.approval.opNonce)} />
                   <Detail label="Sign before" value={new Date(Number(review.approval.deadline) * 1000).toISOString()} />
                   <Detail label="EIP-712 digest" value={review.digest} />

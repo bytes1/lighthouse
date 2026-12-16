@@ -13,6 +13,7 @@ export function GrantEditor({ review, disabled }: { review: (form: GrantForm) =>
     budget: "", maxGas: "", quota: "", expires: ""
   });
   const [requestGas, setRequestGas] = useState(false);
+  const { mockUsdc, mockCredit, demoSwap } = LIGHTHOUSE_WEB_CONFIG.deployments;
 
   function input(field: keyof GrantForm, label: string, placeholder = "0x…", type = "text") {
     return (
@@ -49,6 +50,12 @@ export function GrantEditor({ review, disabled }: { review: (form: GrantForm) =>
               ))}
             </div>
           </fieldset>
+          {form.operation === "swap" && mockUsdc && mockCredit && demoSwap && (
+            <Button type="button" variant="outline" className="w-full text-xs"
+              onClick={() => setForm({ ...form, token: mockUsdc, output: mockCredit, adapter: demoSwap })}>
+              Fill testnet DemoSwap addresses
+            </Button>
+          )}
           {input("token", "Input token contract")}
           {form.operation === "transfer" ? input("recipient", "Only permitted recipient") : (
             <>

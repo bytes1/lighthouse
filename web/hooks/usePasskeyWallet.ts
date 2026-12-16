@@ -47,6 +47,7 @@ export interface OnChainWalletStateResponse {
     };
   };
   relayer: {
+    localWallet?: Address;
     enabled: boolean;
     configured: boolean;
     relayerAddress: Address | null;

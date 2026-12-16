@@ -282,3 +282,9 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 - LOCAL PASS with Node 25.2.1, pnpm 12.26.0 and Forge 1.9.0. pnpm build:sdk, pnpm --dir agents run build and pnpm build:web succeeded. pnpm test:sdk (37), pnpm --dir agents test (26), pnpm test:web (22) and forge test --hardfork osaka (50) passed. Local production HTTP checks returned 200 for eight pages and /api/health. Browser E2E and live writes NOT RUN this phase.
 - ATLANTIC CONFIRMED for four core deployment receipts. Submission BLOCKED on role snapshots, 5A/5B receipts, B control and settlement evidence. See [submission checklist](../SUBMISSION.md). No quota used.
 - Suggested commit — docs: finalize Lighthouse deployment and challenge evidence
+
+### Essential deployment follow-up — 2026-12-16
+- Owner relayer LOCAL PASS. pnpm test:web 23/23, pnpm test:sdk 37/37, pnpm --dir web exec tsc --noEmit --incremental false and pnpm build:web passed. Production loopback checks returned 403 for deployment, other wallet and unrelated origin, 400 for missing owner operation. No live approval or broadcast.
+- ATLANTIC CONFIRMED for 1 mUSDC received in the deployed wallet. Transfer event and wallet API verified. No passkey-authorized outgoing action yet.
+- ATLANTIC CONFIRMED for the [passkey wallet](https://atlantic.pharosscan.xyz/tx/0xfac0f534d3d732cf6e47781b8758807a441d9269ad9b940b71f26ba4dfd09bf8). Local prediction, factory simulation and on-chain owner configuration matched. Production wallet API returned deployed at block 34785830. The relayer and sponsored agent flow remain separate.
+- LOCAL PASS for 52 Foundry tests, 22 web tests, 26 agent tests and pnpm build:web. ATLANTIC CONFIRMED for the [test pair deployment](https://atlantic.pharosscan.xyz/tx/0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3). The wallet API returned 100 mUSDC for the test deployer at block 34785498. The frontend and example agent job now share the confirmed contracts.

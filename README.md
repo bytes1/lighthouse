@@ -115,7 +115,7 @@ Lighthouse is structured as a single **pnpm monorepo** plus a **Foundry** Solidi
 
 ```text
 lighthouse/
-├── contracts/                 # Solidity 0.8.27 smart contracts & Foundry tests (50/50 LOCAL PASS)
+├── contracts/                 # Solidity 0.8.27 smart contracts & Foundry tests (52/52 LOCAL PASS)
 │   ├── src/                   # WebAuthnVerifier, LighthouseWallet, Factory, GasKeyRegistry, Sponsor
 │   ├── src/demo/              # MockUSDC & DemoSwap test adapters
 │   └── test/                  # Unit, fuzz, and local 5A/5B/5C boundary tests
@@ -169,8 +169,18 @@ Deployed on `2026-12-16` by deployer `0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27
 | `FaucetSponsor` (Official Warmup) | [`0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356`](https://atlantic.pharosscan.xyz/address/0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356) | Official Pharos challenge warmup pool |
 | `TargetedSponsor` (Official Core) | [`0x78e4F60a08118F57b63f063bAC296cC38a4adA66`](https://atlantic.pharosscan.xyz/address/0x78e4F60a08118F57b63f063bAC296cC38a4adA66) | Official Pharos challenge targeted pool |
 
-> [!NOTE]
-> **What is NOT live yet:** `MockUSDC` and `DemoSwap` have not been deployed to Atlantic yet, `LighthouseSponsor` has `0 wei` locked in `SponsorRegistry` (custom water-level `W` activation is `BLOCKED`), and live Part 06 assigned `A/B/C` boundary broadcasts remain `NOT RUN / BLOCKED` (`0` assigned challenge quota spent). See [`Docs/DEPLOYMENTS.md`](Docs/DEPLOYMENTS.md).
+### Atlantic mock swap
+
+[Deployment receipt](https://atlantic.pharosscan.xyz/tx/0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3) · block 34785327. The [fixed test pair](contracts/src/demo/LighthouseDemoPair.sol) quotes 2 mLHT for 1 mUSDC. No live swap was submitted. On **Agents → Approved swap**, choose **Fill testnet DemoSwap addresses** to load these contracts.
+
+| Contract | Address |
+|---|---|
+| LighthouseDemoPair | `0xF17B736E053581E3E104cEC20c80D5d5c6C93099` |
+| mUSDC (6 decimals) | `0x8118DaE718cd039231B18b9EbD086B50312af919` |
+| mLHT (18 decimals) | `0xca39c24A1f85202C712312a911429bEa77a4D82A` |
+| DemoSwap | `0xc8Ce90aa2ACf131610c18726447c58776cE109ff` |
+
+Sponsor activation and Part 06 boundary evidence remain BLOCKED. See [deployment history](Docs/DEPLOYMENTS.md).
 
 ---
 
@@ -304,7 +314,7 @@ Every claim in this repository uses strict evidence labels: `LOCAL PASS`, `ATLAN
 
 | Component | Status | Verified Results & Notes |
 |---|---|---|
-| **Smart Contracts** (`contracts/`) | `LOCAL PASS` + 4 Core `ATLANTIC CONFIRMED` | `50/50` Foundry tests pass (`--hardfork osaka`, incl. fuzz & local 5A/5B/5C); 4 core contracts deployed on Atlantic; `MockUSDC`/`DemoSwap` & sponsor locking `BLOCKED` |
+| **Smart Contracts** (`contracts/`) | LOCAL PASS + ATLANTIC CONFIRMED | 52/52 Foundry tests passed. Four core contracts and the mock pair deployed. Sponsor funding BLOCKED. |
 | **TypeScript SDK & CLI** (`packages/sdk/`) | `LOCAL PASS` + Read-Only `ATLANTIC CONFIRMED` | `37/37` Vitest tests pass; `gaskey:decode` (`LOCAL PASS`) & `gaskey:pool-monitor` (`ATLANTIC CONFIRMED`); live `0x53` broadcast `BLOCKED` |
 | **Boundary Verification** (`Part 06`) | `LOCAL PASS` / `SIMULATED` + `--check` `ATLANTIC CONFIRMED` | `verify:boundaries --check` & `--dry-run` pass (`evidence/part06/`); live assigned `A/B/C` execution `BLOCKED` (`0` assigned quota spent) |
 | **Web Frontend** (`web/`) | `LOCAL PASS` + Read-Only `ATLANTIC CONFIRMED` | `22/22` Vitest tests, `tsc --noEmit`, `next build`, and Virtual WebAuthn Chrome E2E pass; live owner/agent writes & hosting `BLOCKED` / `NOT RUN` |

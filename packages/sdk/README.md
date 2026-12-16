@@ -2,7 +2,7 @@
 
 ### Read-only deployment example
 
-After `pnpm build:sdk` at the workspace root, run `pnpm exec node packages/sdk/examples/verify-deployments.mjs`. The [example](examples/verify-deployments.mjs) compares the four pinned deployments with the frontend defaults, README and deployment ledger. Add `--rpc` to check the Atlantic chain ID, CREATE status, address, block and code presence at a common head. It loads no signer. The printed Part 06 statuses come from the local manifest. Successful deployment checks never establish fee attribution.
+After `pnpm build:sdk` at the workspace root, run `pnpm exec node packages/sdk/examples/verify-deployments.mjs`. The [example](examples/verify-deployments.mjs) compares the four core deployments and demo pair with the frontend defaults, agent example, README and deployment ledger. Add `--rpc` to check the Atlantic chain ID, five CREATE receipts and runtime presence for all eight addresses at a common head. It loads no signer. The printed Part 06 statuses come from the local manifest. Successful deployment checks never establish fee attribution.
 
 Reusable TypeScript SDK and read-only CLI diagnostics for Pharos native `0x53` sponsored transactions, EIP-7951 P-256 passkey smart wallets (`LighthouseWallet`), unified secp256k1 agent `GasKey` grants (`LighthouseGasKeyRegistry`), and native sponsorship policy inspection (`LighthouseSponsor` and official challenge sponsors).
 

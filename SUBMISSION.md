@@ -32,7 +32,7 @@ Use the [quick start](README.md#quick-start) from a fresh checkout. Tested with 
 | 5B fee attribution | NOT RUN | [Case file](evidence/part06/5b-fee-reconciliation.json). Need interleaved sponsored, direct and rejected outcomes with settlement reconciliation |
 | B independent control | NOT RUN | [Case file](evidence/part06/account-b-control.json). Need successful sponsored B receipt and preserved B allowance before control |
 | 5C optional concurrency | NOT RUN | [Case file](evidence/part06/5c-concurrency.json). No micro-pool use |
-| Live custom sponsor and agent | BLOCKED | Last recorded custom locked balance was zero at block 34776171. Activation unverified. No live mock pair or approved swap grant. [Offline agent](evidence/part11/demo.jsonl) is SIMULATED, non-AI |
+| Live custom sponsor and agent | BLOCKED | Custom locked balance was zero at block 34785208. [Mock pair deployment](https://atlantic.pharosscan.xyz/tx/0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3) confirmed. Activation and approved swap grant unverified. [Offline agent](evidence/part11/demo.jsonl) is SIMULATED, non-AI |
 
 ### Fee attribution
 

@@ -249,3 +249,15 @@ Security Lab and sponsor history join the Part 06 manifest to hash-named receipt
 - WSL sandbox access denied, named Ubuntu distro missing and legacy /home/Gijo path unavailable. Default WSL distribution with ~/.foundry/bin/forge test --hardfork osaka from contracts succeeded. The old root test:contracts command contains a machine-specific path. Public RPC sandbox DNS failed with ENOTFOUND. Running pnpm exec node --use-system-ca packages/sdk/examples/verify-deployments.mjs --rpc with network access succeeded.
 - Keep the owner relay disabled for previews. Replace the exposed sponsor admin before funding and rotate shared RPC credentials. Native custom activation remains unverified. Use the offline demo until the independent prerequisites above are met.
 - Mandatory evidence BLOCKED. Part 06 manifest shows NOT_RUN for 5A, 5B, B and optional 5C. Confirm allowed accounts, initial balances and quotas, settlement data source and explicit sequence approval before the final run. Preserve all original evidence and update the checklist with verified receipts before manual submission.
+
+### Essential deployment follow-up — 2026-12-16
+- The authorized test pair deployment consumed nonce 4. Do not resubmit. Localhost production server started with the relay disabled. Sandboxed loopback timed out. The same wallet API check outside the sandbox confirmed the token and deployer balance. The supplied passkey address had no factory deployment or token balance at block 34785524.
+- On Agents select Approved swap and Fill testnet DemoSwap addresses. Confirm the wallet deployment and transfer test input before attempting the independent agent flow. The old test signer remains exposed. Never reuse it as the zero-balance agent. Custom sponsor funding, live grant approval, agent trading, assigned challenge verification and public hosting are separate.
+
+### Passkey deployment — 2026-12-16
+- Test deployer nonce 6 transferred 1 mUSDC to the wallet. Do not repeat. The wallet now holds one example swap input. A separate zero-PHRS agent address, owner authorization, independent sponsor approval and active funding are still required.
+- The wallet is now deployed. Test deployer nonce 5 is confirmed. Never replay. Keep the browser on http://localhost:3000 with the original passkey. The exported metadata cannot restore the private credential. No credential file was added to the repo. Creation proves initialization, while a passkey-authorized owner operation and independent sponsorship still need their own receipts.
+
+### Local owner relay — 2026-12-16
+- The user selected the same test signer. The scoped launcher in scripts/local-owner-relay.mjs is opt-in and only binds loopback. See web/README.md for restart instructions. No env file changes. Stop this server before rebuilding. A dedicated key is still required for safe public operation. Rotate the exposed sponsor admin before funding.
+- A widened test fixture address initially failed tsc. Parsing through relay settings fixed it. Browser approval and real outgoing owner transaction NOT RUN. Use the existing passkey on localhost. Do not reuse the deployer for the agent.

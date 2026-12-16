@@ -42,6 +42,20 @@ Server-only environment variables (never expose in `NEXT_PUBLIC_*` or client cod
 - `RELAYER_AUTH_TOKEN=` (optional shared `x-relayer-token` header)
 - `RELAYER_SPONSOR_ADDRESS=` (optional native `0x53` sponsor target)
 
+### Existing wallet on localhost
+
+The isolated test launcher uses the existing exposed Atlantic deployer. Only run it on this trusted test machine. Stop the existing preview first. From the repository root after installing dependencies, run:
+
+```powershell
+pnpm build:sdk
+pnpm build:web
+pnpm run relay:local --use-test-deployer 0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887
+```
+
+Open [the wallet](http://localhost:3000/wallet) in the browser that registered the passkey. The launcher reads the root test signer at runtime and starts Next.js on loopback with the wallet restriction. It never writes web environment files. Keep this launcher out of public hosting. Use Ctrl+C to stop it and start the ordinary preview without relay settings to return to read-only mode.
+
+The server accepts owner operations for this deployed wallet only, requires the localhost origin, and blocks new wallet deployments. Passkey approval can immediately broadcast the reviewed action. At most 10 gwei per gas, 0.0045 test PHRS per transfer or revocation and 0.0095 per grant. The test relayer pays these fees independently of sponsorship. Its key also controls the existing sponsor. Replace it before funding the sponsor or using a public relayer. Never use it for an agent.
+
 The web app defaults to the four Atlantic addresses recorded in [the deployment ledger](../docs/DEPLOYMENTS.md). The factory supplies the implementation address at runtime. Settings links to the explorer. Contract code checks do not establish sponsor activation or enable the relayer. On Windows, the Next.js server includes system certificate authorities alongside Node's defaults when the runtime supports it.
 
 Public client variables are optional. Setting any core address replaces the default set, so supply all four together for a different deployment. MockUSDC and DemoSwap remain optional. Only use public, credential-free RPC URLs here.

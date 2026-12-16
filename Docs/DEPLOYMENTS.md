@@ -108,3 +108,22 @@ No deployments, funding, approvals or live broadcasts. No assigned quota or pool
 
 ### Part 12 — 2026-12-16
 ATLANTIC CONFIRMED read-only at block 34784907 on chain 688689. The [SDK verification example](../packages/sdk/examples/verify-deployments.mjs) rechecked all four CREATE transaction hashes, success statuses, blocks and contract addresses listed above and found code at all four addresses. This check establishes runtime presence only. No new deployment, admin transfer, funding, hosting, sponsor activation or challenge transaction. Frontend production build served locally. No public URL.
+
+### Independent Atlantic demo pair — 2026-12-16
+ATLANTIC CONFIRMED [creation receipt](https://atlantic.pharosscan.xyz/tx/0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3) at block 34785327 index 0. Test deployer nonce 4, zero value, gas used 1,650,930 at 10 gwei, fee 0.0165093 PHRS. One approved transaction, no assigned quota. Do not replay.
+
+- LighthouseDemoPair `0xF17B736E053581E3E104cEC20c80D5d5c6C93099` has no callable mint or rate setter.
+- MockUSDC mUSDC `0x8118DaE718cd039231B18b9EbD086B50312af919` issued 100,000,000 base units to the deployer.
+- MockUSDC mLHT `0xca39c24A1f85202C712312a911429bEa77a4D82A` issued 200 × 10^18 units to DemoSwap `0xc8Ce90aa2ACf131610c18726447c58776cE109ff`.
+- All three child runtime pins matched the agent checks. On-chain quote for 10^6 input was 2 × 10^18 output. Live swap NOT RUN. Sponsor locked and committed balances zero at block 34785208.
+- The extended SDK verifier rechecked all five deployment receipts and all eight contract runtimes at block 34785617 (presence only). The three child contracts share the pair creation receipt.
+
+### Passkey wallet — 2026-12-16
+ATLANTIC CONFIRMED [factory creation receipt](https://atlantic.pharosscan.xyz/tx/0xfac0f534d3d732cf6e47781b8758807a441d9269ad9b940b71f26ba4dfd09bf8) at block 34785805, transaction index 0. Wallet `0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887`. The test deployer paid 192,060 gas at 10 gwei (0.0019206 PHRS) using nonce 5. Zero native value. No native sponsorship or assigned quota.
+
+Local CREATE2 and factory predictions matched. At the receipt block the proxy runtime, factory registration and address, public P-256 owner coordinates, RP ID hash, origin and initial wallet nonce all matched. Origin is fixed to `http://localhost:3000`. An owner-authorized transaction is still NOT RUN.
+
+ATLANTIC CONFIRMED [1 mUSDC transfer](https://atlantic.pharosscan.xyz/tx/0xfa2454b268478ddac0e9a819bfc4fb43f88da6b0f1a04a92e1efc58160de9458) at block 34785900 index 0. Test deployer nonce 6, 51,507 gas at 10 gwei, 0.00051507 PHRS fee. Verified the token Transfer event and local production API balance of 1,000,000 mUSDC base units and 0 wei at block 34785910. No grant, swap, sponsor payment or assigned quota usage.
+
+### Owner relay readiness — 2026-12-16
+ATLANTIC CONFIRMED read-only wallet API snapshot at block 34786387. The local owner relayer uses the existing test deployer ending 4E27 with 1.93154759 PHRS observed. Restricted to the deployed wallet ending C887. RELAYER_FUNDED mode. No sponsorship, new deployment, outgoing owner transaction or assigned quota consumption.

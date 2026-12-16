@@ -64,7 +64,8 @@ export function WalletView() {
 
   const activeAddress = metadata?.walletAddress ?? watchedAddress;
   const deployed = Boolean(chainState?.wallet.deployed);
-  const relayerEnabled = Boolean(chainState?.relayer.enabled && chainState?.relayer.configured);
+  const relayerEnabled = Boolean(chainState?.relayer.enabled && chainState?.relayer.configured &&
+    (!chainState.relayer.localWallet || chainState.relayer.localWallet === chainState.wallet.address));
   const factoryConfigured = Boolean(chainState?.factory.configured);
 
   const [assetKind, setAssetKind] = useState<"PHRS" | "MockUSDC">("PHRS");
@@ -347,7 +348,7 @@ export function WalletView() {
                   <Button
                     type="button"
                     size="sm"
-                    disabled={!metadata || !factoryConfigured || !relayerEnabled || deployed || busy}
+                    disabled={!metadata || !factoryConfigured || !relayerEnabled || !!chainState?.relayer.localWallet || deployed || busy}
                     onClick={handleDeployWallet}
                   >
                     <Rocket className="h-3.5 w-3.5" />
@@ -509,6 +510,10 @@ export function WalletView() {
                 <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
                   <p>Kind: {review.op.kind === 0 ? "NATIVE_TRANSFER (0)" : "ERC20_TRANSFER (1)"}</p>
                   <p className="break-all">Target: {review.op.target}</p>
+                  <p className="break-all">Recipient: {review.op.recipient}</p>
+                  {chainState?.relayer.localWallet && relayerEnabled && (
+                    <p>The local relayer pays up to 0.0045 test PHRS on approval.</p>
+                  )}
                   <p className="break-all">
                     Amount Raw: {review.amountRaw.toString()} ({formatTokenAmountFromBigInt(review.amountRaw, review.decimals)} {review.assetSymbol})
                   </p>

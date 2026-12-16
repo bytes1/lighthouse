@@ -2,6 +2,7 @@
 import { createHttpJsonRpcTransport, getRpcChainId, getCode, PHAROS_ATLANTIC } from "@lighthouse/sdk";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { getContractAddress } from "viem";
 
 const deployments = [
   {
@@ -43,11 +44,25 @@ for (const {name, address, hash, block} of deployments) {
   }
 }
 console.log("LOCAL PASS — four deployment records match README, ledger and frontend addresses.");
+const pair = {
+  name: "LighthouseDemoPair", address: "0xF17B736E053581E3E104cEC20c80D5d5c6C93099",
+  hash: "0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3", block: 34785327
+};
+const job = JSON.parse(read("agents/job.example.json"));
+const children = [job.tokenIn, job.tokenOut, job.adapter];
+for (const file of [readme, ledger]) {
+  assert(file.includes(pair.address) && file.includes(pair.hash) && file.includes(String(pair.block)));
+  for (const [index, child] of children.entries()) {
+    assert.equal(child, getContractAddress({ from: pair.address, nonce: BigInt(index + 1) }));
+    assert(file.includes(child) && config.includes(child), "Missing demo pair address");
+  }
+}
+console.log("LOCAL PASS — demo pair child addresses match agent and frontend.");
 if (process.argv.includes("--rpc")) {
   const rpc = createHttpJsonRpcTransport(PHAROS_ATLANTIC.rpcUrl, { timeoutMs: 12000 });
   assert.equal(await getRpcChainId(rpc), 688689n);
   const head = await rpc.request("eth_blockNumber", []);
-  for (const {name, address, hash, block} of deployments) {
+  for (const {name, address, hash, block} of [...deployments, pair]) {
     const receipt = await rpc.request("eth_getTransactionReceipt", [hash]);
     assert(receipt && receipt.transactionHash === hash && receipt.status === "0x1" &&
       receipt.to === null && receipt.contractAddress?.toLowerCase() === address.toLowerCase() &&
@@ -55,6 +70,7 @@ if (process.argv.includes("--rpc")) {
     assert.match(await getCode(rpc, address, head), /^0x[0-9a-f]+$/i);
     console.log(name, block, "https://atlantic.pharosscan.xyz/tx/" + hash);
   }
+  for (const child of children) assert.match(await getCode(rpc, child, head), /^0x[0-9a-f]+$/i);
   console.log("ATLANTIC CONFIRMED — deployment receipts and runtime presence at", BigInt(head).toString());
 }
 const { cases } = JSON.parse(read("evidence/part06/manifest.json"));

@@ -68,7 +68,7 @@ describe("GasKey owner flow", () => {
 
   it("simulates both exact owner methods and refuses stale nonces, revoked grants and altered approvals", async () => {
     const signer = createLocalSecp256k1Signer(generatePrivateKey());
-    const settings = { ...readRelayerEnvSettings({}), enabled: true, signer };
+    const settings = { ...readRelayerEnvSettings({ RELAYER_LOCAL_WALLET: wallet }), enabled: true, signer };
     const common = { walletAddress: wallet, allowedRelayer: signer.address, deadline: 400n, opNonce: 0n } as const;
     const create: Approval = { ...common, kind: "authorize", createParams: policy };
     const revoke: Approval = { ...common, kind: "revoke", grantId, expectedAuthVersion: 1, opNonce: 1n };
@@ -78,14 +78,16 @@ describe("GasKey owner flow", () => {
     let nonce = 0n;
     let revoked = false;
     let broadcasts = 0;
+    let price = "0x2540be401";
+    let pending = "0x0";
     const transport: JsonRpcTransport = {
       endpoint: "mock",
       async request<T>(method: string, params = []): Promise<T> {
         if (method === "eth_chainId") return "0xa8231" as T;
         if (method === "eth_getCode") return ("0x" + buildEip1167InitCode(wallet).slice(22)) as T;
         if (method === "eth_getBalance") return "0xde0b6b3a7640000" as T;
-        if (method === "eth_gasPrice") return "0x2540be400" as T;
-        if (method === "eth_getTransactionCount") return "0x0" as T;
+        if (method === "eth_gasPrice") return price as T;
+        if (method === "eth_getTransactionCount") return (params[1] === "pending" ? pending : "0x0") as T;
         if (method === "eth_sendRawTransaction") {
           broadcasts++;
           return keccak256(params[0] as Hex) as T;
@@ -102,6 +104,14 @@ describe("GasKey owner flow", () => {
         return encodeFunctionResult({ abi, functionName, result: results[functionName as keyof typeof results] }) as T;
       }
     };
+    await expect(relayGasKey(transport, settings, { ...body(create), walletAddress: signer.address }, 100n))
+      .rejects.toThrow("scope");
+    expect((await relayGasKey(transport, settings, body(create), 100n)).ok).toBe(false);
+    price = "0x2540be400";
+    pending = "0x1";
+    expect((await relayGasKey(transport, settings, body(create), 100n)).ok).toBe(false);
+    expect(broadcasts).toBe(0);
+    pending = "0x0";
     expect((await relayGasKey(transport, settings, body(create), 100n)).grantId).toBe(grantId);
     nonce++;
     await expect(relayGasKey(transport, settings, body(create), 100n)).rejects.toThrow("Stale");

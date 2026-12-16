@@ -39,8 +39,9 @@ describe("Lighthouse web foundation (Part 07)", () => {
       walletFactory: "0x3118372cAc92B14d2C733bA625739f1A31084701",
       gasKeyRegistry: "0xb3A7ab7be5116737b05B7682aCaC62e7D54B1477",
       lighthouseSponsor: "0xc6b9400170389ba5938c6d271b76496cb6aba501",
-      mockUsdc: null,
-      demoSwap: null
+      mockUsdc: "0x8118DaE718cd039231B18b9EbD086B50312af919",
+      mockCredit: "0xca39c24A1f85202C712312a911429bEa77a4D82A",
+      demoSwap: "0xc8Ce90aa2ACf131610c18726447c58776cE109ff"
     });
     expect(hasCustomLighthouseDeployment()).toBe(true);
     expect(hasCustomLighthouseDeployment({

@@ -55,6 +55,7 @@ const ERC20_VIEW_ABI = parseAbi([
 ]);
 
 export interface RelayerEnvSettings {
+  localWallet?: Address;
   enabled: boolean;
   signer: LocalSecp256k1Signer | null;
   authToken: string | null;
@@ -64,6 +65,7 @@ export interface RelayerEnvSettings {
 }
 
 export interface RelayerPublicStatus {
+  localWallet?: Address;
   enabled: boolean;
   configured: boolean;
   relayerAddress: Address | null;
@@ -92,7 +94,11 @@ const defaultRateWindow: RateLimitWindow = { hits: new Map() };
 export function readRelayerEnvSettings(
   env: Record<string, string | undefined> = process.env
 ): RelayerEnvSettings {
-  const enabled = env.RELAYER_ENABLED?.trim().toLowerCase() === "true";
+  const scoped = env.RELAYER_LOCAL_WALLET !== undefined;
+  const wallet = env.RELAYER_LOCAL_WALLET?.trim();
+  const localWallet = wallet && isAddress(wallet) && getAddress(wallet) !== ZERO_ADDRESS
+    ? getAddress(wallet) : undefined;
+  const enabled = env.RELAYER_ENABLED?.trim().toLowerCase() === "true" && (!scoped || !!localWallet);
   const rawPk = env.RELAYER_PRIVATE_KEY?.trim();
   let signer: LocalSecp256k1Signer | null = null;
   if (rawPk) {
@@ -119,7 +125,8 @@ export function readRelayerEnvSettings(
     enabled,
     signer,
     authToken: env.RELAYER_AUTH_TOKEN?.trim() || null,
-    sponsorAddress,
+    localWallet,
+    sponsorAddress: scoped ? null : sponsorAddress,
     maxGasLimit,
     maxRequestsPerMinute
   };
@@ -165,6 +172,10 @@ export function checkRelayerSecurityGates(params: {
       error: `Relay request exceeds ${MAX_RELAY_BODY_BYTES} byte limit.`
     };
   }
+  if (params.settings.localWallet &&
+      (params.originHeader !== "http://localhost:3000" || params.hostHeader !== "localhost:3000")) {
+    return { ok: false, status: 403, code: "LOCAL_ORIGIN_REQUIRED", error: "Use http://localhost:3000." };
+  }
   if (params.originHeader && params.hostHeader) {
     try {
       const originHost = new URL(params.originHeader).host.toLowerCase();
@@ -197,7 +208,8 @@ export function checkRelayerSecurityGates(params: {
   const windowStore = params.rateWindow ?? defaultRateWindow;
   const now = params.nowMs ?? Date.now();
   const cutoff = now - 60_000;
-  const recent = (windowStore.hits.get(params.clientKey) ?? []).filter((t) => t > cutoff);
+  const clientKey = params.settings.localWallet ?? params.clientKey;
+  const recent = (windowStore.hits.get(clientKey) ?? []).filter((t) => t > cutoff);
   if (recent.length >= params.settings.maxRequestsPerMinute) {
     return {
       ok: false,
@@ -207,7 +219,7 @@ export function checkRelayerSecurityGates(params: {
     };
   }
   recent.push(now);
-  windowStore.hits.set(params.clientKey, recent);
+  windowStore.hits.set(clientKey, recent);
 
   return { ok: true };
 }
@@ -244,6 +256,7 @@ export async function getRelayerPublicStatus(
 
   return {
     enabled: settings.enabled,
+    localWallet: settings.localWallet,
     configured: Boolean(settings.signer),
     relayerAddress,
     relayerBalanceWei,
@@ -438,7 +451,7 @@ async function signAndBroadcastRelayerTx(params: {
   error?: string;
 }> {
   const signer = params.settings.signer;
-  if (!signer) {
+  if (!params.settings.enabled || !signer) {
     return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE", error: "Relayer signer missing." };
   }
   if (params.gasLimit > params.settings.maxGasLimit) {
@@ -449,13 +462,23 @@ async function signAndBroadcastRelayerTx(params: {
     };
   }
 
-  const [nonce, gasPriceHex, relayerBal] = await Promise.all([
+  const scoped = params.settings.localWallet;
+  if (scoped && (getAddress(params.to) !== scoped || params.useSponsored0x53 ||
+      await getRpcChainId(params.transport) !== 688689n)) {
+    return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE", error: "Outside local relay scope." };
+  }
+  const [nonce, gasPriceHex, relayerBal, pending] = await Promise.all([
     getTransactionCount(params.transport, signer.address, "latest"),
-    params.transport.request<Hex>("eth_gasPrice").catch(() => "0x2540be400" as Hex),
-    getBalance(params.transport, signer.address, "latest")
+    params.transport.request<Hex>("eth_gasPrice"),
+    getBalance(params.transport, signer.address, "latest"),
+    getTransactionCount(params.transport, signer.address, "pending")
   ]);
 
-  const maxFeePerGas = BigInt(gasPriceHex) > 0n ? BigInt(gasPriceHex) : 1_000_000_000n;
+  const maxFeePerGas = BigInt(gasPriceHex);
+  if (nonce !== pending || maxFeePerGas <= 0n || (scoped && maxFeePerGas > 10_000_000_000n)) {
+    return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE",
+      error: "Pending relayer transaction or gas price outside relay limits." };
+  }
   const maxPriorityFeePerGas = maxFeePerGas >= 1_000_000_000n ? 1_000_000_000n : maxFeePerGas;
   const requiredWei = params.gasLimit * maxFeePerGas;
 
@@ -554,6 +577,7 @@ export async function relayGasKey(
     throw new Error("Invalid GasKey request or unavailable relayer.");
   }
   const wallet = getAddress(body.walletAddress);
+  if (settings.localWallet && wallet !== settings.localWallet) throw new Error("Wallet outside relay scope.");
   const relayer = settings.signer.address;
   const decoded = decodeFunctionData({ abi: LIGHTHOUSE_WALLET_ABI, data: body.gasKeyCalldata });
   let action: Approval;
@@ -633,6 +657,9 @@ export async function validateAndRelayDeployWallet(params: {
   feePayerStatus?: FeePayerStatus;
   error?: string;
 }> {
+  if (params.settings.localWallet) {
+    return { ok: false, status: 403, code: "DEPLOY_DISABLED", error: "Local relay only serves an existing wallet." };
+  }
   if (!params.trustedFactoryAddress) {
     return {
       ok: false,
@@ -813,6 +840,9 @@ export async function validateAndRelayOwnerOperation(params: {
   }
   const wallet = getAddress(body.walletAddress);
 
+  if (params.settings.localWallet && wallet !== params.settings.localWallet) {
+    return { ok: false, status: 403, code: "WALLET_OUT_OF_SCOPE", error: "Wallet outside relay scope." };
+  }
   const isDeployed = await readContract<boolean>(
     params.transport,
     params.trustedFactoryAddress,
@@ -869,14 +899,14 @@ export async function validateAndRelayOwnerOperation(params: {
   }
 
   const nowSec = params.nowSeconds ?? BigInt(Math.floor(Date.now() / 1000));
-  if (op.deadline <= nowSec) {
+  if (op.deadline <= nowSec || (params.settings.localWallet && op.deadline > nowSec + 600n)) {
     return { ok: false, status: 400, code: "EXPIRED_DEADLINE", error: "Operation deadline has expired." };
   }
 
   const relayerAddr = params.settings.signer?.address;
   if (
     relayerAddr &&
-    op.allowedRelayer !== ZERO_ADDRESS &&
+    (params.settings.localWallet || op.allowedRelayer !== ZERO_ADDRESS) &&
     op.allowedRelayer.toLowerCase() !== relayerAddr.toLowerCase()
   ) {
     return {
