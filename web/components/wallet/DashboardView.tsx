@@ -252,22 +252,22 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/20 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/80 bg-gradient-to-br from-muted to-muted/40 text-xs font-bold text-muted-foreground">
+            <div className="lighthouse-interactive-row flex items-center justify-between gap-3 rounded-xl border border-border/75 bg-muted/20 px-4 py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-gradient-to-br from-muted to-muted/40 text-xs font-bold text-muted-foreground">
                   USDC
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">
                     {chainState?.wallet.erc20.symbol ?? "MockUSDC"} (ERC-20)
                   </p>
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">
                     {LIGHTHOUSE_WEB_CONFIG.deployments.mockUsdc ?? "Contract not deployed"}
                   </p>
                 </div>
               </div>
               {chainState?.wallet.erc20.configured ? (
-                <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground">
                   {formatTokenAmountFromBigInt(
                     chainState.wallet.erc20.balanceRaw,
                     chainState.wallet.erc20.decimals,

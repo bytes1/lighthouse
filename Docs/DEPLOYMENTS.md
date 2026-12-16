@@ -4,13 +4,14 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 
 | Item | Network | Address / public ID | Tx hash | Status |
 |---|---|---|---|---|
-| WebAuthnVerifier | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Factory | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Wallet | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Registry | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| Sponsor | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy & activation pending independent deployer + water-level PHRS funding) |
-| MockUSDC | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
-| DemoSwap | Atlantic | TBD | TBD | BLOCKED (LOCAL PASS; live Atlantic deploy pending independent deployer key) |
+| WebAuthnVerifier | Atlantic (`688689`) | `0x53c628EA8B9A47BCdC9b6aF3caCDD6eE9a0360EF` | `0x8d7d088e2ac821a6ddb58e2fa2b71ea3b18a12c5c74bb8d71e04fb9aa4675a4b` | `ATLANTIC CONFIRMED` (deployer `0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27`) |
+| Factory | Atlantic (`688689`) | `0xaD782C2c3062219FfD58B06685cF1FaD47367980` | `0xe57656ad7c0865c1444e4dbb2aa7d4d37c7ed531321ea1687fb3463202029df1` | `ATLANTIC CONFIRMED` |
+| Wallet Implementation (EIP-1167) | Atlantic (`688689`) | `0x79Ef668929c4B59932c07a76BfE106783D3cE3Db` | `0xe57656ad7c0865c1444e4dbb2aa7d4d37c7ed531321ea1687fb3463202029df1` | `ATLANTIC CONFIRMED` (`factory.implementation()`) |
+| Registry (`LighthouseGasKeyRegistry`) | Atlantic (`688689`) | `0xb380c01694de4E412dde3897413E4156eab8c451` | `0x16046c9ceefc6fab768111f47ac52ce30d770208f495f994329f4ddc2ff63b42` | `ATLANTIC CONFIRMED` |
+| Sponsor (`LighthouseSponsor`) | Atlantic | TBD | TBD | `BLOCKED` (live Atlantic deploy & activation pending water-level PHRS funding) |
+| MockUSDC (`mUSDC`) | Atlantic (`688689`) | `0x812c5Be1E30D2De59755ca8dC9D04f8c2c54e73a` | `0x1e7e3366f3bf6097c96099997f65845616680785f372b9250243ffd53e55b2af` | `ATLANTIC CONFIRMED` (6 decimals) |
+| MockWPHRS (`mWPHRS`) | Atlantic (`688689`) | `0xFF02780Aca17Bb005525BC02a024CC38343325D6` | `0x0cada59b726b124a647e7f95aef0c48a407acb900e76ed0d3b25aa6663d96c9c` | `ATLANTIC CONFIRMED` (18 decimals) |
+| DemoSwap | Atlantic (`688689`) | `0x56D2871cCE0e6798e40B0c89c6c65A639fA2f806` | `0xf4f14bbb7b938f4d7acbafc1a24a6bab684af4ff8d209b9403db3479fb93dc08` | `ATLANTIC CONFIRMED` (`setRate` pairs configured) |
 
 ## Verified network facts (Part 01)
 - **Chain ID / RPC / WSS / Explorer:** `688689` (`0xa8231`) / `https://atlantic.dplabs-internal.com` / `wss://atlantic.dplabs-internal.com` / `https://atlantic.pharosscan.xyz/` (`ATLANTIC CONFIRMED` via live RPC `eth_chainId` and `docs.pharos.xyz/getting-started/network/atlantic-testnet.md`; public RPC rate limit: 500 req / 5m, max 64 pending tx/addr, `eth_getLogs` max 1,000 blocks).
