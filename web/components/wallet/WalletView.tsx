@@ -361,8 +361,8 @@ export function WalletView() {
               <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2">
                 <span className="text-muted-foreground">Factory Prediction Match</span>
                 <span className="font-mono text-foreground">
-                  {chainState?.wallet.predictedMatchesFactory === null
-                    ? "Unavailable (factory undeployed)"
+                  {chainState?.wallet.predictedMatchesFactory == null
+                    ? metadata ? "Awaiting factory verification" : "Register a passkey first"
                     : chainState?.wallet.predictedMatchesFactory
                       ? "Verified"
                       : "Mismatch"}

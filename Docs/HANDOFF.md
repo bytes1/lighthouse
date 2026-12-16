@@ -211,3 +211,20 @@ Part 04 native sponsorship policy (`LighthouseSponsor.sol`, `DeployPart04.s.sol`
 01–05 then 06 boundary evidence, then 07–11 UI/AI, then 12. No assigned A/B/C debugging. Never burn assigned A/B/C quotas on debugging, warmups, demos, retries or development probes: they have no resets/top-ups according to the supplied challenge feedback. Preserve the separate concurrency micro-pool too. Use local Foundry and independently funded/self-deployed infrastructure if authorized; use assigned accounts only in the approved final Part 06 verification script. Read-only inspection is allowed. If no independent live sponsor is available, mark live warmup BLOCKED and continue local verification only where safe. No automatic resubmission; on timeout inspect the original hash and nonce. Require explicit developer approval of the exact transaction sequence and quota budget before broadcasting.
 Source status: 5A/5B/5C verified against official Notion Section 5 (official UTC hour cutoff and organizer starter repo still require confirmation).
 Record prior broadcast hash/nonce before resuming; never rerun the final script blindly.
+
+### Part 08 frontend motion follow-up (2026-12-16)
+
+The browser renders the artwork in `web/components/brand/BeaconScene.tsx` with CSS animations. Reduced motion leaves the artwork static. The onboarding shell retains the create, sign-in and watch/import actions. Readiness details expand below the hero.
+
+The first Next.js build could not resolve `@lighthouse/sdk`. Building the workspace SDK first fixed this. Chrome timed out on the local preview port, so Playwright served the production HTML and static assets from `web/.next` directly with API requests blocked. LOCAL PASS for layout, themes, pause and reduced motion. Live wallet actions and deployment were NOT RUN for this visual change.
+
+### Part 04 deployment preflight (2026-12-16)
+The public Atlantic endpoint returned -32602 PARAM_VERIFY_ERROR on the Foundry fork, including with block 34773680 pinned. Local forge script script/DeployPart04.s.sol:DeployPart04Script --chain 688689 passed without broadcasting. Use a compatible RPC and locally configured independent test signer, verify its balance and simulate before broadcast. The deployer becomes sponsor admin.
+
+The read-only fork simulation exited 0 after translating matching block-hash references to the pinned block number. The temporary adapter rejected an unrecognized method and an upstream request returned HTTP 400. Recheck with the actual local signer and verify gas and nonce before any broadcast.
+
+### Part 04 deployment completed (2026-12-16)
+Foundry 1.9.0 simulated DeployPart04Script on Atlantic fork block 34774253 with the actual signer. The RPC adapter rejected an unsupported request and eth_getAccountInfo was unavailable, but simulation completed. Checked each CREATE payload against the compiled artifacts and constructor arguments, then used viem for local legacy signing and WSL curl for sequential eth_sendRawTransaction calls. Nonces 0–3 confirmed. Do not rebroadcast. See DEPLOYMENTS.md. Sponsor admin uses an exposed test-only signer. Replace admin before entrusting funds. Sponsor activation and application configuration remain separate.
+
+### Frontend contract connection (2026-12-16)
+The core addresses in web/config/lighthouse.ts default to the Part 04 Atlantic deployment. Setting any core address override replaces the default set to avoid mixing deployments. The wallet reads implementation() and persists derived metadata only after prediction agreement. Windows Node initially failed with UNABLE_TO_VERIFY_LEAF_SIGNATURE. web/instrumentation.ts adds Windows system CAs alongside Node defaults on supported Windows runtimes. Verified via the production server with TLS checks enabled. The relayer remains disabled. GasKey grant lookup, sponsor funding and activation remain separate.

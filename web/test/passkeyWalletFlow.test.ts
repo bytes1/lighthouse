@@ -29,6 +29,7 @@ import {
 } from "../lib/lighthouse/walletStore";
 import { formatWebAuthnError } from "../lib/lighthouse/webauthnClient";
 import {
+  inspectWalletOnChain,
   checkRelayerSecurityGates,
   getRelayerPublicStatus,
   readRelayerEnvSettings,
@@ -44,6 +45,30 @@ const RELAYER_PK =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" as const;
 
 describe("Part 08 passkey wallet flow & relayer security", () => {
+  it("reads the Atlantic factory implementation and rejects another chain before contract calls", async () => {
+    let chain = "0xa8231";
+    const calls: string[] = [];
+    const transport: JsonRpcTransport = {
+      endpoint: "mock",
+      async request<T>(method: string, params?: unknown[]) {
+        if (method === "eth_chainId") return chain as T;
+        if (method === "eth_blockNumber") return "0x10" as T;
+        if (method !== "eth_call") throw new Error("Unexpected method");
+        calls.push((params?.[0] as { to: Address }).to.toLowerCase());
+        return encodeFunctionResult({
+          abi: LIGHTHOUSE_WALLET_FACTORY_ABI,
+          functionName: "implementation",
+          result: "0x5Edbdd9b39F503E400A728cdBE98463f87A92813"
+        }) as T;
+      }
+    };
+    const state = await inspectWalletOnChain(transport);
+    expect(state.implementationAddress).toBe("0x5Edbdd9b39F503E400A728cdBE98463f87A92813");
+    chain = "0x1";
+    await expect(inspectWalletOnChain(transport)).rejects.toThrow("Pharos Atlantic");
+    expect(calls).toEqual(["0x3118372cac92b14d2c733ba625739f1a31084701"]);
+  });
+
   it("parses and formats token amounts purely with bigint (no float imprecision)", () => {
     const ok18 = parseTokenAmountToBigInt("1.234567890123456789", 18);
     expect(ok18.ok).toBe(true);

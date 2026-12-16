@@ -34,8 +34,8 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
+import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
@@ -53,7 +53,6 @@ export function DashboardView() {
   const [copied, setCopied] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
 
-  const customDeployed = hasCustomLighthouseDeployment();
   const loading = netLoading || loadingChainState;
   const nativeBalance = chainState?.wallet.nativeBalanceWei ?? network?.watchedWallet.nativeBalanceWei;
 
@@ -130,7 +129,7 @@ export function DashboardView() {
                     ? "Smart contract deployed on Pharos Atlantic."
                     : "Derived / watched public address (contract not yet deployed on-chain)."
                   : metadata
-                    ? "Passkey registered locally; configure deployed factory to derive smart account address."
+                    ? "Passkey registered locally. Waiting for the factory to verify your wallet address."
                     : "Create a browser passkey or watch a public address to inspect balances."}
               </p>
             </div>
@@ -188,10 +187,10 @@ export function DashboardView() {
                   <Bot className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <p className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
-                  {customDeployed ? "0" : "Unavailable"}
+                  Unavailable
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  {customDeployed ? "Manage keys in Part 09" : "Registry not deployed"}
+                  Grant lookup pending
                 </p>
               </div>
 
@@ -392,7 +391,7 @@ export function DashboardView() {
             </div>
             <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
               <span className="text-muted-foreground">Wallet Factory</span>
-              <StatusBadge status={customDeployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"} />
+              <ContractCodeBadge found={network?.contractCode?.walletFactory} />
             </div>
             <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
               <span className="text-muted-foreground">Relayer Endpoint</span>

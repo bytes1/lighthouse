@@ -84,3 +84,24 @@
     transparent 70%
   );
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .beacon-intro > *, .page-entrance {
+    animation: lighthouse-rise 450ms ease-out backwards;
+  }
+
+  .beacon-intro h1 { animation-delay: 70ms; }
+  .beacon-intro h1 + p { animation-delay: 120ms; }
+  .beacon-intro h1 + p + div { animation-delay: 170ms; }
+
+  .beacon-intro button {
+    transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+  }
+
+  .beacon-intro button:hover { transform: translateY(-2px); }
+  .beacon-intro button:active { transform: scale(.98); }
+}
+
+@keyframes lighthouse-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}

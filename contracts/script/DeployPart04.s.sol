@@ -19,7 +19,7 @@ interface VmDeploy04 {
 contract DeployPart04Script {
     VmDeploy04 internal constant vm = VmDeploy04(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);
     address internal constant ATLANTIC_SPONSOR_REGISTRY =
-        0x6971878d08a820dcd2ac83a879752788ade4f6c5;
+        0x6971878D08a820dCd2ac83a879752788aDE4F6C5;
 
     function run()
         external

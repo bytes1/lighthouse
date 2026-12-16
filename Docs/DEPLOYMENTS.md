@@ -75,3 +75,24 @@ No Lighthouse contract deployments yet. Only record public information. Never pu
 - **Live Deployed Passkey Transfer & Physical Hardware Biometrics (`BLOCKED`):** Public relayer stays disabled by default (`RELAYER_ENABLED=false`), custom factory/verifier deployments remain `BLOCKED` on independent deployer funding, and physical device (Windows Hello / TouchID) verification has not been executed (`0` assigned quota consumed).
 
 Part 06 evidence: record 5A/5B and B control receipt references, settlement sources, quota ledger and reconciliation report; 5C optional. No assigned quota usage before approved final run.
+
+### Part 04 deployment preflight (2026-12-16)
+ATLANTIC CONFIRMED (read-only) chain ID 688689 and code at the configured SponsorRegistry. Deployment BLOCKED pending local signer and compatible fork RPC. No transactions, receipts, sponsor funding or assigned quota use.
+
+SIMULATED follow-up at Atlantic block 34774008 using a temporary signer and read-only local RPC adapter. Forge estimated 12,935,966 gas at 10 gwei (0.12935966 PHRS). No broadcast. Live deployment BLOCKED on locally available signer.
+
+### Part 04 core deployments — 2026-12-16 — ATLANTIC CONFIRMED
+
+Atlantic 688689. Deployer and sponsor admin `0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27`. All four CREATE receipts returned status 1. Code checked at each address. This supersedes the earlier deployment blocker. Test only.
+
+| Contract | Address | Block | Gas used | Transaction |
+|---|---|---:|---:|---|
+| WebAuthnVerifier | `0x4e6a49b021f01fbbA71408de556aA41aC491A426` | 34774398 | 1720624 | [0x71908a598ab84eaeb0639e0422a570eccbf34814cdff4edcc3a8c1d2ea0709f5](https://atlantic.pharosscan.xyz/tx/0x71908a598ab84eaeb0639e0422a570eccbf34814cdff4edcc3a8c1d2ea0709f5) |
+| LighthouseGasKeyRegistry | `0xb3A7ab7be5116737b05B7682aCaC62e7D54B1477` | 34774407 | 1979387 | [0x02f2b0d2ab4f8d89f3a003fa81c1d6170c4a2a3ade894b1df4dcdf2e046b6016](https://atlantic.pharosscan.xyz/tx/0x02f2b0d2ab4f8d89f3a003fa81c1d6170c4a2a3ade894b1df4dcdf2e046b6016) |
+| LighthouseWalletFactory | `0x3118372cAc92B14d2C733bA625739f1A31084701` | 34774415 | 3152887 | [0x8fa7e9dab9982e34ff3a99e1701476e3118c7beeda706801547881dc52b7fe69](https://atlantic.pharosscan.xyz/tx/0x8fa7e9dab9982e34ff3a99e1701476e3118c7beeda706801547881dc52b7fe69) |
+| LighthouseSponsor | `0xc6b9400170389ba5938c6d271b76496cb6aba501` | 34774423 | 3097846 | [0x89dd43bdf3cc0f5ecdf058e55c077a5379a4c62cf7765a918bc2f0e4210536a6](https://atlantic.pharosscan.xyz/tx/0x89dd43bdf3cc0f5ecdf058e55c077a5379a4c62cf7765a918bc2f0e4210536a6) |
+
+Factory-created LighthouseWallet implementation `0x5Edbdd9b39F503E400A728cdBE98463f87A92813` has code. Verified factory verifier and registry, sponsor factory, registry, admin and Atlantic SponsorRegistry via cast call. Total 9,950,744 gas at 10 gwei = 0.09950744 PHRS. Balance after deployment 1.95049256 PHRS. Sponsor funding, activation and assigned-account tests NOT RUN.
+
+### Frontend connection — 2026-12-16
+ATLANTIC CONFIRMED (read-only) via the local production Next.js server. Network status reported block 34774942 and code for all four Part 04 contracts. Wallet state returned the factory implementation recorded above and a matching SDK and factory prediction for a sample identity. Frontend hosting and new transactions NOT RUN.

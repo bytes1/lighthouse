@@ -18,3 +18,7 @@ const VARIANT_MAP: Record<
 export function StatusBadge({ status }: { status: TruthfulStatusLabel }) {
   return <Badge variant={VARIANT_MAP[status]}>{status}</Badge>;
 }
+
+export function ContractCodeBadge({ found }: { found?: boolean | null }) {
+  return <StatusBadge status={found == null ? "UNKNOWN" : found ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"} />;
+}

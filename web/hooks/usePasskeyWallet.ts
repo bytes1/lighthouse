@@ -105,10 +105,12 @@ export function usePasskeyWallet() {
         // Sync verified walletAddress/deployedOnChain into local public metadata if factory derived one
         if (
           targetMeta &&
+          json.wallet.predictedMatchesFactory === true &&
           json.wallet.address &&
           (json.wallet.address !== targetMeta.walletAddress ||
             json.wallet.deployed !== targetMeta.deployedOnChain ||
-            json.factory.address !== targetMeta.factoryAddress)
+            json.factory.address !== targetMeta.factoryAddress ||
+            json.factory.implementationAddress !== targetMeta.implementationAddress)
         ) {
           const updated: PasskeyWalletMetadata = {
             ...targetMeta,

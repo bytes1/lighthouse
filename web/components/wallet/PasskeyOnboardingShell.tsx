@@ -14,14 +14,14 @@ import {
   ShieldCheck,
   Upload
 } from "lucide-react";
-import { LighthouseLogo, PasskeyBeaconEmblem } from "@/components/brand/LighthouseLogo";
+import { LighthouseLogo } from "@/components/brand/LighthouseLogo";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
-import { Badge } from "@/components/ui/badge";
+import { BeaconScene } from "@/components/brand/BeaconScene";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
+import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePasskeyCapabilities } from "@/hooks/usePasskeyCapabilities";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
@@ -52,7 +52,7 @@ export function PasskeyOnboardingShell() {
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const customDeployed = hasCustomLighthouseDeployment();
+  const factoryConfigured = Boolean(LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory);
 
   async function handleCreatePasskeyWallet(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +85,7 @@ export function PasskeyOnboardingShell() {
       } else {
         setStatusMessage({
           ok: true,
-          text: customDeployed
+          text: factoryConfigured
             ? "Passkey registered and public coordinates stored locally. Deriving smart wallet address..."
             : "Passkey registered in browser and P-256 public key saved locally. WALLET NOT DEPLOYED: configure NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY when deployed to Atlantic."
         });
@@ -154,50 +154,42 @@ export function PasskeyOnboardingShell() {
 
   return (
     <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <LighthouseLogo showTagline />
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Badge variant="outline" className="hidden sm:inline-flex">
-            Pharos Atlantic · {LIGHTHOUSE_WEB_CONFIG.network.chainId}
-          </Badge>
-          <ThemeSwitcher />
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard">
-              Open App
-              <ArrowRight className="h-3.5 w-3.5" />
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-5 sm:px-8 lg:px-14">
+        <LighthouseLogo className="[&_span]:text-xl [&_svg]:h-10 [&_svg]:w-10" />
+        <div className="flex items-center gap-3 sm:gap-6">
+          <ThemeSwitcher className="max-sm:[&_button]:px-1.5" />
+          <Button asChild variant="outline" className="rounded-full max-sm:px-2">
+            <Link href="/dashboard" aria-label="Open App">
+              <span className="hidden sm:inline">Open App</span>
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 pb-16 pt-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:pt-8">
-        {/* Left/Center Hero Passkey Card */}
-        <div className="lg:col-span-7">
-          <Card className="overflow-hidden border-border/90 bg-gradient-to-b from-slate-950 via-[#091834] to-[#061124] text-slate-100 shadow-beacon dark:from-[#0A1833] dark:via-[#071328] dark:to-[#040B18]">
-            <CardContent className="flex flex-col items-center px-6 py-9 text-center sm:px-10 sm:py-11">
-              <PasskeyBeaconEmblem className="mb-3" />
-
-              <Badge className="mb-3 border-cyan-400/30 bg-cyan-400/10 text-cyan-200">
-                Real Browser WebAuthn ES256 (P-256)
-              </Badge>
-
-              <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                {LIGHTHOUSE_WEB_CONFIG.appName}
-              </h1>
-              <p className="mt-2 max-w-md text-sm text-slate-300">
-                {LIGHTHOUSE_WEB_CONFIG.tagline} Non-custodial smart accounts verified natively by
-                Pharos EIP-7951 (`0x100`) and unified agent GasKeys.
+      <main>
+        <section className="relative mx-auto flex min-h-[min(76svh,780px)] max-w-[1480px] flex-col justify-center">
+          <div className="mx-auto w-full max-w-7xl px-5 pt-8 sm:px-8 min-[900px]:py-16 lg:px-14">
+            <div className="beacon-intro relative z-10 mx-auto max-w-lg min-[900px]:mx-0">
+              <p className="flex items-center gap-3 font-mono text-xs font-semibold uppercase tracking-[.16em] text-primary">
+                <span className="h-px w-8 bg-primary" />
+                Pharos Atlantic Testnet
               </p>
-
-              {/* Action Pills */}
-              <div className="mt-7 flex w-full max-w-sm flex-col gap-3">
+              <h1 className="mt-6 text-[clamp(2.6rem,6.1vw,5.25rem)] font-semibold leading-[1.04] tracking-[-.065em]">
+                Your wallet.<br />
+                <span className="bg-gradient-to-r from-cyan-700 to-blue-600 bg-clip-text text-transparent dark:from-cyan-200 dark:to-sky-400">Your passkey.</span>
+              </h1>
+              <p className="mt-6 max-w-[26rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Manage your Pharos wallet with your fingerprint, face or device PIN. No seed phrase required.
+              </p>
+              <div className="mt-8 flex max-w-md flex-wrap gap-3 max-sm:flex-col">
                 <Button
                   type="button"
                   variant="pill"
                   size="pill"
                   disabled={busy}
                   onClick={() => setActivePanel(activePanel === "create" ? "none" : "create")}
-                  className="w-full bg-white text-slate-950 hover:bg-slate-100"
+                  className="h-12 px-5 shadow-[0_5px_28px_rgba(34,211,238,.18)]"
                 >
                   <Fingerprint className="h-4 w-4" />
                   Create Passkey Wallet
@@ -209,7 +201,7 @@ export function PasskeyOnboardingShell() {
                   size="pill"
                   disabled={busy}
                   onClick={handleSignInWithPasskey}
-                  className="w-full border border-cyan-400/35 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25"
+                  className="h-12 border border-border bg-card/80 px-5 text-foreground hover:bg-accent"
                 >
                   <KeyRound className="h-4 w-4" />
                   {busy && activePanel === "signin" ? "Waiting for Passkey..." : "Sign in with Passkey"}
@@ -220,12 +212,17 @@ export function PasskeyOnboardingShell() {
                   variant="ghost"
                   size="pill"
                   onClick={() => setActivePanel(activePanel === "inspect" ? "none" : "inspect")}
-                  className="w-full rounded-full border border-white/15 text-slate-200 hover:bg-white/10 hover:text-white"
+                  className="px-1 text-muted-foreground hover:bg-transparent hover:text-primary"
                 >
                   <Search className="h-4 w-4" />
                   Watch Address or Import Metadata
                 </Button>
               </div>
+
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                {(!factoryConfigured || !chainState?.relayer.enabled || !chainState.relayer.configured) && "Wallet deployment unavailable. "}
+                Social and guardian recovery unavailable.
+              </p>
 
               {statusMessage && (
                 <div
@@ -309,7 +306,7 @@ export function PasskeyOnboardingShell() {
 
               {/* Watch / Import Metadata Panel */}
               {activePanel === "inspect" && (
-                <div className="mt-5 w-full max-w-md space-y-4 rounded-2xl border border-cyan-400/30 bg-slate-950/80 p-4 text-left text-xs">
+                <div className="mt-5 w-full max-w-md space-y-4 rounded-2xl border border-cyan-400/30 bg-slate-950/95 p-4 text-left text-xs text-slate-200">
                   <form onSubmit={handleInspectSubmit} className="space-y-2.5">
                     <label htmlFor="inspect-wallet-input" className="block font-medium text-slate-200">
                       Watch Public Address (Read-Only)
@@ -344,7 +341,7 @@ export function PasskeyOnboardingShell() {
                       <span className="text-[11px] text-slate-400">
                         Importing metadata does not import the passkey key.
                       </span>
-                      <Button type="submit" size="sm" variant="outline" className="border-white/20 text-white hover:bg-white/10">
+                      <Button type="submit" size="sm" variant="outline" className="border-white/20 bg-slate-900 text-white hover:bg-white/10">
                         <Upload className="h-3.5 w-3.5" />
                         Import
                       </Button>
@@ -352,28 +349,23 @@ export function PasskeyOnboardingShell() {
                   </form>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </div>
+          <BeaconScene />
+        </section>
 
-        {/* Right Readiness Column */}
-        <div className="space-y-4 lg:col-span-5">
+        <details className="relative mx-auto max-w-7xl px-5 pb-10 sm:px-8 lg:px-14">
+          <summary className="cursor-pointer border-t py-5 text-sm font-medium text-muted-foreground hover:text-foreground">
+            Passkey &amp; relayer readiness
+            <span className="float-right hidden font-mono text-xs sm:block">Chain ID {LIGHTHOUSE_WEB_CONFIG.network.chainId}</span>
+          </summary>
           <Card>
             <CardContent className="space-y-4 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Passkey & Relayer Readiness
-                </h2>
-                <StatusBadge
-                  status={caps.isSecureContext && caps.webAuthnSupported ? "LOCAL PASS" : "BLOCKED"}
-                />
-              </div>
-
-              <div className="space-y-2.5 text-xs">
+              <div className="space-y-2.5 text-xs [&>div]:flex-wrap [&>div]:gap-2">
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <Lock className="h-3.5 w-3.5 text-primary" />
-                    Secure Context (`HTTPS` / `localhost`)
+                    Secure Context (HTTPS / localhost)
                   </span>
                   <span className="font-mono font-medium text-foreground">
                     {caps.checked ? (caps.isSecureContext ? "Verified" : "Insecure") : "Checking..."}
@@ -383,7 +375,7 @@ export function PasskeyOnboardingShell() {
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <Fingerprint className="h-3.5 w-3.5 text-primary" />
-                    WebAuthn API (`ES256`)
+                    WebAuthn API (ES256)
                   </span>
                   <span className="font-mono font-medium text-foreground">
                     {caps.checked ? (caps.webAuthnSupported ? "Supported" : "Unsupported") : "Checking..."}
@@ -407,7 +399,7 @@ export function PasskeyOnboardingShell() {
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                    P-256 Precompile (`0x0100`)
+                    P-256 Precompile (0x0100)
                   </span>
                   <StatusBadge status="ATLANTIC CONFIRMED — read-only" />
                 </div>
@@ -415,15 +407,13 @@ export function PasskeyOnboardingShell() {
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                    Factory & Relayer
+                    Wallet factory
                   </span>
-                  <StatusBadge
-                    status={
-                      customDeployed && chainState?.relayer.enabled
-                        ? "ATLANTIC CONFIRMED — read-only"
-                        : "BLOCKED"
-                    }
-                  />
+                  <ContractCodeBadge found={network?.contractCode?.walletFactory} />
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
+                  <span className="text-muted-foreground">Owner relayer</span>
+                  <StatusBadge status={chainState?.relayer.enabled && chainState.relayer.configured ? "READY" : "BLOCKED"} />
                 </div>
               </div>
 
@@ -449,7 +439,7 @@ export function PasskeyOnboardingShell() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </details>
       </main>
     </div>
   );

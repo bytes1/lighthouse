@@ -34,6 +34,7 @@ export interface NetworkStatusPayload {
   };
   officialSponsors: SponsorVaultSummary[];
   customDeploymentsConfigured: boolean;
+  contractCode: Record<keyof typeof import("@/config/lighthouse").ATLANTIC_CORE, boolean | null> | null;
   watchedWallet: {
     address: `0x${string}` | null;
     nativeBalanceWei: string | null;

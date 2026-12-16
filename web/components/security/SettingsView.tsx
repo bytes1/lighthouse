@@ -335,7 +335,7 @@ export function SettingsView() {
               <ShieldCheck className="h-4 w-4 text-primary" />
               <CardTitle>Network, Contracts & Relayer Configuration</CardTitle>
             </div>
-            <CardDescription>Source: `web/config/lighthouse.ts` & server status</CardDescription>
+            <CardDescription>Open a contract address in the Atlantic explorer.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             {[
@@ -344,6 +344,7 @@ export function SettingsView() {
               ["SponsorRegistry", LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry],
               ["WebAuthnVerifier", LIGHTHOUSE_WEB_CONFIG.deployments.webAuthnVerifier ?? "Not Deployed"],
               ["WalletFactory", LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory ?? "Not Deployed"],
+              ["Wallet implementation", chainState?.factory.implementationAddress ?? "Unavailable"],
               ["GasKeyRegistry", LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry ?? "Not Deployed"],
               ["LighthouseSponsor", LIGHTHOUSE_WEB_CONFIG.deployments.lighthouseSponsor ?? "Not Deployed"],
               [
@@ -358,7 +359,16 @@ export function SettingsView() {
                 className="flex flex-col justify-between gap-1 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2 sm:flex-row sm:items-center"
               >
                 <span className="text-muted-foreground">{label}</span>
-                <span className="break-all font-mono text-[11px] text-foreground">{value}</span>
+                {/^0x[0-9a-f]{40}$/i.test(value) ? (
+                  <a
+                    className="break-all font-mono text-[11px] text-primary hover:underline"
+                    href={`${LIGHTHOUSE_WEB_CONFIG.network.explorerUrl}/address/${value}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {value}
+                  </a>
+                ) : <span className="break-all font-mono text-[11px]">{value}</span>}
               </div>
             ))}
           </CardContent>

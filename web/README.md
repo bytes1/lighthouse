@@ -41,7 +41,9 @@ Server-only environment variables (never expose in `NEXT_PUBLIC_*` or client cod
 - `RELAYER_AUTH_TOKEN=` (optional shared `x-relayer-token` header)
 - `RELAYER_SPONSOR_ADDRESS=` (optional native `0x53` sponsor target)
 
-Public client variables (null/undeployed until Atlantic contracts deploy):
+The web app defaults to the four Atlantic addresses recorded in [the deployment ledger](../docs/DEPLOYMENTS.md). The factory supplies the implementation address at runtime. Settings links to the explorer. Contract code checks do not establish sponsor activation or enable the relayer. On Windows, the Next.js server includes system certificate authorities alongside Node's defaults when the runtime supports it.
+
+Public client variables are optional. Setting any core address replaces the default set, so supply all four together for a different deployment. MockUSDC and DemoSwap remain optional. Only use public, credential-free RPC URLs here.
 - `NEXT_PUBLIC_PHAROS_RPC_URL`, `NEXT_PUBLIC_PHAROS_EXPLORER_URL`
 - `NEXT_PUBLIC_LIGHTHOUSE_WEBAUTHN_VERIFIER`, `NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY`
 - `NEXT_PUBLIC_LIGHTHOUSE_GASKEY_REGISTRY`, `NEXT_PUBLIC_LIGHTHOUSE_SPONSOR`

@@ -1,0 +1,61 @@
+.scene {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene svg {
+  width: 135%;
+  max-width: none;
+  margin: -6% 0 -5% -35%;
+  mask-image: linear-gradient(transparent, black 15% 78%, transparent);
+}
+
+.scene button { pointer-events: auto; }
+
+:global(html:not(.dark)) .scene {
+  --twilight: #78c5fa;
+  --horizon: #caefff;
+  --deep-water: #317dc5;
+}
+
+@media (min-width: 900px) {
+  .scene {
+    position: absolute;
+    inset: 50% 0 auto auto;
+    width: min(74%, 1020px);
+    transform: translateY(-50%);
+  }
+
+  .scene svg {
+    width: 100%;
+    margin: 0;
+    mask-image: linear-gradient(to right, transparent 13%, black 49% 88%, transparent),
+                linear-gradient(transparent, black 14% 78%, transparent);
+    mask-composite: intersect;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .scene { width: 67%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nodes, .sweep, .glow { transform-origin: 570px 189px; }
+  .nodes { animation: orbit 38s linear infinite; }
+  .sweep { animation: sweep 9s ease-in-out infinite alternate; }
+  .glow { animation: pulse 4.5s ease-in-out infinite alternate; }
+  .stars circle:nth-child(3n) { animation: shimmer 3s ease-in-out infinite alternate; }
+  .water path:nth-child(odd) { animation: drift 3s ease-in-out infinite alternate; }
+  .water path:nth-child(even) { animation: drift 4s ease-in-out infinite alternate-reverse; }
+  .scene[data-paused="true"] * { animation-play-state: paused !important; }
+}
+
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes sweep {
+  from { transform: rotate(-15deg); }
+  to { transform: rotate(17deg); }
+}
+@keyframes pulse { to { transform: scale(1.25); opacity: .78; } }
+@keyframes shimmer { to { opacity: .1; } }
+@keyframes drift { to { transform: translateX(-24px); opacity: .12; } }

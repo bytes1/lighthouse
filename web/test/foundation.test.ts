@@ -35,9 +35,18 @@ describe("Lighthouse web foundation (Part 07)", () => {
     expect(typeof decodeSponsoredTransaction).toBe("function");
     expect(redactForReport({ privateKey: "0xabc" })).toEqual({ privateKey: "[REDACTED]" });
 
-    expect(LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory).toBeNull();
-    expect(LIGHTHOUSE_WEB_CONFIG.deployments.lighthouseSponsor).toBeNull();
-    expect(hasCustomLighthouseDeployment()).toBe(false);
+    expect(LIGHTHOUSE_WEB_CONFIG.deployments).toMatchObject({
+      webAuthnVerifier: "0x4e6a49b021f01fbbA71408de556aA41aC491A426",
+      walletFactory: "0x3118372cAc92B14d2C733bA625739f1A31084701",
+      gasKeyRegistry: "0xb3A7ab7be5116737b05B7682aCaC62e7D54B1477",
+      lighthouseSponsor: "0xc6b9400170389ba5938c6d271b76496cb6aba501",
+      mockUsdc: null,
+      demoSwap: null
+    });
+    expect(hasCustomLighthouseDeployment()).toBe(true);
+    expect(hasCustomLighthouseDeployment({
+      ...LIGHTHOUSE_WEB_CONFIG.deployments, walletFactory: null
+    })).toBe(false);
   });
 
   it("validates watched wallet addresses, formats PHRS balances, and checks GasKey drafts", () => {

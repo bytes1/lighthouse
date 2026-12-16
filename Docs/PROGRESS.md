@@ -245,3 +245,17 @@ Initial status: planning kit only; Parts 01–04 local implementation and tests 
   - Per-instance in-memory rate limiting in `web/lib/server/relayer.ts` is not a durable multi-instance safeguard on serverless platforms like Vercel.
   - Metadata JSON export does NOT back up passkey private keys; passkey recovery and ownership rotation remain unsupported in MVP.
 - **Suggested commit:** `feat: implement passkey onboarding and wallet operations`
+
+### Part 08 frontend motion follow-up (2026-12-16)
+
+- LOCAL PASS — Replaced the static onboarding emblem with an SVG lighthouse, animated reflections and beam, pause control and reduced-motion styling. Added short app page entrances and grouped readiness details in an expandable section.
+- `pnpm --dir packages/sdk build`, `pnpm --dir web build` and `pnpm --dir web test` passed (9/9 tests). Checked the compiled onboarding page in headless Chrome with APIs blocked. No transactions, deployment or assigned quota use.
+
+### Part 04 deployment preflight (2026-12-16)
+Corrected the SponsorRegistry address checksum in DeployPart04.s.sol. LOCAL PASS with Foundry 1.9.0 on Ubuntu-22.04, 50/50 tests using forge test --hardfork osaka. Default test execution lacked the P-256 precompile. SIMULATED local script gas 10,113,241.
+
+### Part 04 core deployment follow-up (2026-12-16)
+ATLANTIC CONFIRMED — all four core contracts deployed, factory implementation code and contract references checked. See DEPLOYMENTS.md for receipts. No activation, relayer operation or Part 06 quota use.
+
+### Frontend contract connection (2026-12-16)
+LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome checked Settings, Dashboard, Wallet, Sponsorship and Agents using responses captured from the production Next.js API. ATLANTIC CONFIRMED (read-only) — all four contract addresses returned code and the SDK prediction matched the factory for a sample identity. No transactions or quota use.

@@ -11,8 +11,9 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
+import { ContractCodeBadge } from "@/components/ui/status-badge";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import type { GasKeyViewModel } from "@/lib/lighthouse/types";
 import { type GasKeyDraftInput, validateGasKeyDraft } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ export function AgentsShell() {
     errors: Record<string, string>;
   } | null>(null);
 
-  const customDeployed = hasCustomLighthouseDeployment();
+  const { data: network } = useNetworkStatus();
   const grants: GasKeyViewModel[] = [];
 
   function handleValidateDraft(e: React.FormEvent) {
@@ -56,9 +57,7 @@ export function AgentsShell() {
                 One agent key binds both ERC-20 asset permissions and native sponsor gas policies
               </CardDescription>
             </div>
-            <StatusBadge
-              status={customDeployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"}
-            />
+            <ContractCodeBadge found={network?.contractCode?.gasKeyRegistry} />
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Schema Headers / Empty State */}
@@ -81,9 +80,7 @@ export function AgentsShell() {
                         <div className="mx-auto flex max-w-md flex-col items-center">
                           <Bot className="h-8 w-8 text-muted-foreground/60" />
                           <p className="mt-2.5 text-sm font-medium text-foreground">
-                            {customDeployed
-                              ? "No GasKey grants registered for watched wallet"
-                              : "LighthouseGasKeyRegistry Not Deployed"}
+                            GasKey grant lookup is not yet available
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry

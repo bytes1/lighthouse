@@ -39,6 +39,9 @@ export async function GET(request: NextRequest) {
       getCode(transport, registryAddr)
     ]);
 
+    if (Number(chainId) !== LIGHTHOUSE_WEB_CONFIG.network.chainId) {
+      throw new Error("RPC returned a different chain than Pharos Atlantic");
+    }
     const registryDeployed = registryCode !== "0x" && registryCode.length > 2;
     let paused: boolean | null = null;
     let cfgAddress: string | null = null;
@@ -55,7 +58,15 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [faucet, targeted] = await Promise.all([
+    const { webAuthnVerifier, walletFactory, gasKeyRegistry, lighthouseSponsor } =
+      LIGHTHOUSE_WEB_CONFIG.deployments;
+    const checkCode = async (address: `0x${string}` | null) =>
+      address ? getCode(transport, address).then(code => code.length > 2).catch(() => null) : null;
+    const [verifierCode, factoryCode, gasKeyCode, sponsorCode, faucet, targeted] = await Promise.all([
+      checkCode(webAuthnVerifier),
+      checkCode(walletFactory),
+      checkCode(gasKeyRegistry),
+      checkCode(lighthouseSponsor),
       readSponsorVaultStatus(transport, {
         sponsorAddress: LIGHTHOUSE_WEB_CONFIG.protocol.faucetSponsor,
         registryAddress: registryAddr,
@@ -116,6 +127,12 @@ export async function GET(request: NextRequest) {
         cfgAddress
       },
       officialSponsors,
+      contractCode: {
+        webAuthnVerifier: verifierCode,
+        walletFactory: factoryCode,
+        gasKeyRegistry: gasKeyCode,
+        lighthouseSponsor: sponsorCode
+      },
       customDeploymentsConfigured: hasCustomLighthouseDeployment(),
       watchedWallet: {
         address: watchedAddress,
@@ -141,6 +158,7 @@ export async function GET(request: NextRequest) {
         cfgAddress: null
       },
       officialSponsors: [],
+      contractCode: null,
       customDeploymentsConfigured: hasCustomLighthouseDeployment(),
       watchedWallet: {
         address: watchedAddress,

@@ -10,14 +10,13 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG, hasCustomLighthouseDeployment } from "@/config/lighthouse";
+import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { formatWeiToPhrs } from "@/lib/utils";
 
 export function SponsorshipView() {
   const { data: network, loading, refresh } = useNetworkStatus();
-  const customDeployed = hasCustomLighthouseDeployment();
 
   return (
     <div className="space-y-6">
@@ -75,16 +74,15 @@ export function SponsorshipView() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <CardTitle>Custom LighthouseSponsor</CardTitle>
-            <StatusBadge
-              status={customDeployed ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"}
-            />
+            <ContractCodeBadge found={network?.contractCode?.lighthouseSponsor} />
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-2 text-xs">
-            <p className="text-muted-foreground">
+            <p className="min-w-0 break-all text-muted-foreground">
               {LIGHTHOUSE_WEB_CONFIG.deployments.lighthouseSponsor ??
-                "Pending independent deploy & water-level W locking"}
+                "Sponsor address unavailable"}
+              <span className="mt-2 block break-normal">Contract code check only. Funding and activation are unverified.</span>
             </p>
             <Button
               type="button"

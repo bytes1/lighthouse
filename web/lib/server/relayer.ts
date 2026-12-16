@@ -293,6 +293,9 @@ export async function inspectWalletOnChain(
     transport.request<Hex>("eth_blockNumber")
   ]);
   const chainId = Number(BigInt(chainHex));
+  if (chainId !== LIGHTHOUSE_WEB_CONFIG.network.chainId) {
+    throw new Error("Wallet inspection requires Pharos Atlantic");
+  }
   const blockNumber = BigInt(blockHex).toString();
 
   let implementationAddress: Address | null = null;
