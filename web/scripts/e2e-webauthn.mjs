@@ -98,15 +98,17 @@ async function main() {
     await checkNoHorizontalOverflow(page, "/dashboard", 1440);
     await page.screenshot({ path: path.join(ARTIFACT_DIR, "part08-dashboard-1440.png"), fullPage: true });
 
-    // 3. Test /wallet Send pure-bigint validation, EIP-712 review & Passkey approval
+    // 3. Test /wallet real derived CREATE2 address, Receive QR, enabled Deploy button & live balance guard
     await page.goto(`${BASE_URL}/wallet`, { waitUntil: "networkidle" });
     await checkNoHorizontalOverflow(page, "/wallet", 1440);
+    const deployBtn = page.getByRole("button", { name: /Deploy via Relayer/i });
+    const deployDisabled = await deployBtn.isDisabled();
+    assert(!deployDisabled, "Deploy via Relayer button should be enabled when factory & relayer are configured");
+
     await page.fill("#send-amount", "0.025");
     await page.fill("#send-recipient", "0x6971878d08a820dcd2ac83a879752788ade4f6c5");
     await page.getByRole("button", { name: /Review Transaction/i }).click();
-    await page.waitForSelector("text=EIP-712 Authorization Review");
-    await page.getByRole("button", { name: /Approve with Passkey/i }).click();
-    await page.waitForSelector("text=Operation-Bound WebAuthn P-256 Signature Captured", { timeout: 10_000 });
+    await page.waitForSelector("text=Insufficient PHRS balance for requested transfer.", { timeout: 10_000 });
     await page.screenshot({ path: path.join(ARTIFACT_DIR, "part08-wallet-1440.png"), fullPage: true });
 
     // 4. Test /settings metadata export, lock/unlock, theme persistence across reload

@@ -88,6 +88,27 @@ export function WalletView() {
     setTimeout(() => setCopied(false), 1500);
   }
 
+  async function pollUntilSettled(txHash: Hex) {
+    for (let i = 0; i < 12; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const res = await fetch(`/api/relay/status?txHash=${encodeURIComponent(txHash)}`, {
+        cache: "no-store"
+      }).catch(() => null);
+      if (!res || !res.ok) continue;
+      const statusJson = (await res.json()) as {
+        status?: "PENDING" | "CONFIRMED" | "REVERTED";
+        actualFeeWei?: string | null;
+        blockNumber?: string | null;
+        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        explorerUrl?: string;
+      };
+      if (statusJson.status === "CONFIRMED" || statusJson.status === "REVERTED") {
+        return statusJson;
+      }
+    }
+    return null;
+  }
+
   async function handleDeployWallet() {
     if (!metadata || !factoryConfigured || !relayerEnabled) return;
     setBusy(true);
@@ -119,29 +140,51 @@ export function WalletView() {
         return;
       }
 
-      recordActivity({
+      const pendingRecord = {
         id: json.txHash,
         txHash: json.txHash,
-        kind: "DEPLOY_WALLET",
+        kind: "DEPLOY_WALLET" as const,
         walletAddress: json.walletAddress ?? activeAddress ?? null,
         tokenSymbol: "PHRS",
         tokenAddress: null,
         amountRaw: "0",
         decimals: 18,
         recipient: json.walletAddress ?? activeAddress ?? null,
-        status: "PENDING",
-        feePayerStatus: json.feePayerStatus ?? "RELAYER_FUNDED",
+        status: "PENDING" as const,
+        feePayerStatus: json.feePayerStatus ?? ("RELAYER_FUNDED" as const),
         actualFeeWei: null,
         blockNumber: null,
         explorerUrl: json.explorerUrl ?? null,
         submittedAt: new Date().toISOString()
-      });
+      };
+      recordActivity(pendingRecord);
 
       setTxNotice({
         ok: true,
-        text: `Wallet deployment relayed (${json.txHash}). Check Activity for confirmation.`
+        text: `Wallet deployment broadcast (${json.txHash}). Waiting for Pharos Atlantic confirmation...`
       });
-      await refreshChainState();
+
+      const settled = await pollUntilSettled(json.txHash);
+      if (settled) {
+        recordActivity({
+          ...pendingRecord,
+          status: settled.status === "CONFIRMED" ? "CONFIRMED" : "REVERTED",
+          actualFeeWei: settled.actualFeeWei ?? null,
+          blockNumber: settled.blockNumber ?? null,
+          feePayerStatus: settled.feePayerStatus ?? pendingRecord.feePayerStatus,
+          explorerUrl: settled.explorerUrl ?? pendingRecord.explorerUrl
+        });
+        await refreshChainState();
+        setTxNotice({
+          ok: settled.status === "CONFIRMED",
+          text:
+            settled.status === "CONFIRMED"
+              ? `Smart wallet deployed and verified on Pharos Atlantic (${json.txHash})!`
+              : `Deployment transaction reverted (${json.txHash}).`
+        });
+      } else {
+        await refreshChainState();
+      }
     } catch (err) {
       setTxNotice({
         ok: false,
@@ -352,9 +395,18 @@ export function WalletView() {
                     onClick={handleDeployWallet}
                   >
                     <Rocket className="h-3.5 w-3.5" />
-                    {deployed ? "Deployed" : "Deploy via Relayer"}
+                    {deployed ? "Deployed" : busy ? "Deploying..." : "Deploy via Relayer"}
                   </Button>
                 </div>
+                {!deployed && (!metadata || !factoryConfigured || !relayerEnabled) && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-300">
+                    {!metadata
+                      ? "Register a passkey on / first to enable deployment."
+                      : !factoryConfigured
+                        ? "WalletFactory address missing (NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY)."
+                        : "Server relayer is disabled on this runtime."}
+                  </p>
+                )}
               </div>
             </div>
 
