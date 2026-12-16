@@ -48,7 +48,7 @@ export function DashboardView() {
   const { metadata, unlocked, activity, chainState, loadingChainState, refreshChainState } =
     usePasskeyWallet();
 
-  const activeAddress = metadata?.walletAddress ?? watchedAddress;
+  const activeAddress = metadata ? metadata.walletAddress : watchedAddress;
   const { data: network, loading: netLoading, refresh: refreshNet } = useNetworkStatus(activeAddress);
   const [copied, setCopied] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -79,12 +79,12 @@ export function DashboardView() {
                     {unlocked ? (
                       <>
                         <Unlock className="h-3 w-3 text-emerald-500" />
-                        UI Unlocked
+                        Unlocked
                       </>
                     ) : (
                       <>
                         <Lock className="h-3 w-3 text-amber-500" />
-                        UI Locked
+                        Locked
                       </>
                     )}
                   </span>
@@ -103,7 +103,7 @@ export function DashboardView() {
                     )}
                   </button>
                 ) : metadata ? (
-                  <StatusBadge status="BLOCKED" />
+                  <span className="text-xs text-muted-foreground">{loading ? "Checking address…" : "Address unavailable"}</span>
                 ) : (
                   <StatusBadge status="NOT RUN" />
                 )}
@@ -116,7 +116,7 @@ export function DashboardView() {
                       ? "Loading..."
                       : formatTokenAmountFromBigInt(nativeBalance, 18, 4)
                     : metadata
-                      ? "WALLET NOT DEPLOYED"
+                      ? loading ? "Setting up…" : "Waiting for network"
                       : "No Wallet Connected"}
                 </span>
                 {activeAddress && (
@@ -127,9 +127,9 @@ export function DashboardView() {
                 {activeAddress
                   ? chainState?.wallet.deployed || network?.watchedWallet.deployed
                     ? "Smart contract deployed on Pharos Atlantic."
-                    : "Derived / watched public address (contract not yet deployed on-chain)."
+                    : metadata ? "Your passkey is saved. Finish setup in Wallet before sending funds." : "Watching this public address."
                   : metadata
-                    ? "Passkey registered locally. Waiting for the factory to verify your wallet address."
+                    ? "Your passkey is saved. We’ll show your address once the network confirms it."
                     : "Create a browser passkey or watch a public address to inspect balances."}
               </p>
             </div>

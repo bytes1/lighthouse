@@ -16,7 +16,7 @@ Lighthouse Passkey Smart Wallet frontend (**Parts 07–10**) built with Next.js 
   - `POST /api/relay/deploy`, `POST /api/relay/execute`, `GET /api/relay/status` — gated relayer endpoints
 
 ## Routes
-- `/` — Passkey Wallet Onboarding, Sign-In, Metadata Import & Capability Check
+- `/` — New users can create a passkey directly, import a wallet file with its matching passkey, or watch a public address. Returning users see Unlock with passkey or Open wallet. Creation saves the wallet in the browser and opens the dashboard. On-chain deployment is separate. Public key details are under Settings → Passkey details.
 - `/dashboard` — Smart Account Overview, Balances (`bigint`), Receive QR & Activity
 - `/wallet` — Deterministic CREATE2 Status, Receive QR, Pure-BigInt Send, EIP-712 Review & Passkey Approval
 - `/agents` — Review a single ERC-20 transfer or approved swap scope, authorize with a wallet passkey, read a grant by public agent address or ID and revoke by ID and version. Token limits use integer base units. Enter only the agent's public address. Signing requires a deployed, unlocked owner wallet and an enabled, funded relayer. The relayer pays for owner changes. Agent gas requests need separate sponsor approval. The browser remembers the last submitted hash and grant ID per wallet and registry for receipt checks. No automatic renewal or rebroadcast.

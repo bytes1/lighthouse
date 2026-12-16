@@ -165,14 +165,13 @@ export function SettingsView() {
                   <p className="break-all text-muted-foreground">
                     Wallet: {metadata.walletAddress ?? "WALLET NOT DEPLOYED"}
                   </p>
-                  <p className="break-all text-muted-foreground">
-                    Credential ID: {metadata.credentialIdHex}
-                  </p>
-                  <p className="break-all text-muted-foreground">Qx: {metadata.ownerPubKeyX}</p>
-                  <p className="break-all text-muted-foreground">Qy: {metadata.ownerPubKeyY}</p>
-                  <p className="text-muted-foreground">
-                    RP ID: {metadata.rpId} · Origin: {metadata.allowedOrigin}
-                  </p>
+                  <details className="space-y-2 break-all text-muted-foreground">
+                    <summary className="cursor-pointer py-1 font-sans text-xs font-medium text-primary">Passkey details</summary>
+                    <p>Credential ID: {metadata.credentialIdHex}</p>
+                    <p>Qx: {metadata.ownerPubKeyX}</p>
+                    <p>Qy: {metadata.ownerPubKeyY}</p>
+                    <p>RP ID: {metadata.rpId} · Origin: {metadata.allowedOrigin}</p>
+                  </details>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -196,6 +195,7 @@ export function SettingsView() {
                     variant="destructive"
                     size="sm"
                     onClick={() => {
+                      if (!window.confirm("Remove this wallet from this browser? You’ll need your exported wallet file and your passkey to open it again.")) return;
                       forgetWallet();
                       setExportedPreview(null);
                       setPasskeyNotice({ ok: true, msg: "Cleared local passkey metadata." });

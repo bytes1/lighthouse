@@ -261,3 +261,8 @@ Security Lab and sponsor history join the Part 06 manifest to hash-named receipt
 ### Local owner relay — 2026-12-16
 - The user selected the same test signer. The scoped launcher in scripts/local-owner-relay.mjs is opt-in and only binds loopback. See web/README.md for restart instructions. No env file changes. Stop this server before rebuilding. A dedicated key is still required for safe public operation. Rotate the exposed sponsor admin before funding.
 - A widened test fixture address initially failed tsc. Parsing through relay settings fixed it. Browser approval and real outgoing owner transaction NOT RUN. Use the existing passkey on localhost. Do not reuse the deployer for the agent.
+
+### Part 08 onboarding refinement
+The landing page reads browser storage locally. New registration opens the device prompt directly and saves the wallet before continuing to the dashboard. A saved wallet offers unlock or open according to session state. Import requires the original passkey and matching origin. Use Settings → Passkey details for the public coordinates. A second wallet needs another browser profile or deliberately forgetting the first wallet after export. Keep the original passkey too.
+
+Use pnpm --dir web run test:e2e with the local server running. Screenshots are under ignored evidence/private/onboarding. The test uses isolated browser storage, a virtual credential and blocked relay writes. The existing production preview was rebuilt and restarted on the same localhost origin with the same wallet restriction.

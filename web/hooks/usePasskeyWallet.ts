@@ -61,7 +61,7 @@ export interface OnChainWalletStateResponse {
   };
 }
 
-export function usePasskeyWallet() {
+export function usePasskeyWallet({ localOnly = false } = {}) {
   const [metadata, setMetadata] = useState<PasskeyWalletMetadata | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [remainingUnlockSec, setRemainingUnlockSec] = useState(0);
@@ -134,8 +134,8 @@ export function usePasskeyWallet() {
 
   useEffect(() => {
     const meta = reloadLocal();
-    refreshChainState(meta);
-  }, [reloadLocal]);
+    if (!localOnly) refreshChainState(meta);
+  }, [reloadLocal, localOnly]);
 
   // Auto-lock session countdown ticker
   useEffect(() => {
@@ -157,11 +157,11 @@ export function usePasskeyWallet() {
         markWalletSessionUnlocked();
         setUnlocked(true);
         setRemainingUnlockSec(getWalletSessionRemainingSeconds());
-        refreshChainState(next);
+        if (!localOnly) refreshChainState(next);
       }
       return saved;
     },
-    [refreshChainState]
+    [refreshChainState, localOnly]
   );
 
   const unlockSession = useCallback(() => {

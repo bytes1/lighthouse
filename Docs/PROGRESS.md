@@ -288,3 +288,7 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 - ATLANTIC CONFIRMED for 1 mUSDC received in the deployed wallet. Transfer event and wallet API verified. No passkey-authorized outgoing action yet.
 - ATLANTIC CONFIRMED for the [passkey wallet](https://atlantic.pharosscan.xyz/tx/0xfac0f534d3d732cf6e47781b8758807a441d9269ad9b940b71f26ba4dfd09bf8). Local prediction, factory simulation and on-chain owner configuration matched. Production wallet API returned deployed at block 34785830. The relayer and sponsored agent flow remain separate.
 - LOCAL PASS for 52 Foundry tests, 22 web tests, 26 agent tests and pnpm build:web. ATLANTIC CONFIRMED for the [test pair deployment](https://atlantic.pharosscan.xyz/tx/0x86ca3609bcf1ee643a91d328a64dbadd19b150ff9aa00355339ac5756743f4d3). The wallet API returned 100 mUSDC for the test deployer at block 34785498. The frontend and example agent job now share the confirmed contracts.
+
+### Part 08 onboarding refinement
+- LOCAL PASS for pnpm test:web (23 tests), TypeScript, pnpm build:web and pnpm --dir web run test:e2e with virtual WebAuthn. Registration, reopening, unlock, import, invalid input, theme persistence and responsive layouts passed with no browser errors. A visible artwork edge found on small screens was fixed and rechecked.
+- pnpm --dir web exec node scripts/e2e-gaskey.mjs passed with simulated relay and registry. Physical biometrics and live writes NOT RUN. No quota use or new chain deployment.

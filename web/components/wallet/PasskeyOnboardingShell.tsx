@@ -1,516 +1,251 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
-  Bot,
-  CheckCircle2,
-  ChevronDown,
-  Fingerprint,
-  Fuel,
-  KeyRound,
-  Lock,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  Upload
+  ArrowRight, CircleHelp, Eye, Fingerprint, FolderOpen, LoaderCircle, ShieldCheck, Wallet
 } from "lucide-react";
 import { LighthouseLogo } from "@/components/brand/LighthouseLogo";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { BeaconScene } from "@/components/brand/BeaconScene";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePasskeyCapabilities } from "@/hooks/usePasskeyCapabilities";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
-import {
-  authenticateBrowserPasskey,
-  formatWebAuthnError,
-  registerBrowserPasskey
-} from "@/lib/lighthouse/webauthnClient";
+import { shortenAddress } from "@/lib/utils";
+import { importWalletMetadataJson, loadPasskeyWalletMetadata, type PasskeyWalletMetadata } from "@/lib/lighthouse/walletStore";
+import { authenticateBrowserPasskey, registerBrowserPasskey } from "@/lib/lighthouse/webauthnClient";
+
+type Panel = "import" | "watch" | "help";
 
 export function PasskeyOnboardingShell() {
   const router = useRouter();
   const caps = usePasskeyCapabilities();
   const { watchedAddress, saveWatchedAddress } = useWatchedWallet();
-  const { data: network } = useNetworkStatus(watchedAddress);
-  const {
-    metadata,
-    chainState,
-    setAndSaveMetadata,
-    unlockSession,
-    importMetadata
-  } = usePasskeyWallet();
-
-  const [activePanel, setActivePanel] = useState<"none" | "create" | "signin" | "inspect">("none");
-  const [labelInput, setLabelInput] = useState("Lighthouse Owner");
-  const [addressInput, setAddressInput] = useState(watchedAddress ?? "");
-  const [importText, setImportText] = useState("");
+  const { metadata, hydrated, unlocked, setAndSaveMetadata, unlockSession } = usePasskeyWallet({ localOnly: true });
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [address, setAddress] = useState("");
+  const [backup, setBackup] = useState("");
   const [busy, setBusy] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState("");
+  const ready = metadata && unlocked;
+  const unsupported = !ready && caps.checked && (!caps.isSecureContext || !caps.webAuthnSupported);
+  const blocked = !hydrated || busy || unsupported;
 
-  const factoryConfigured = Boolean(LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory);
+  function show(next: Panel | null) {
+    if (busy) return;
+    setError("");
+    setBackup("");
+    setAddress(watchedAddress ?? "");
+    setPanel(next);
+  }
 
-  async function handleCreatePasskeyWallet(e: React.FormEvent) {
-    e.preventDefault();
+  function saveNewWallet(wallet: PasskeyWalletMetadata) {
+    if (loadPasskeyWalletMetadata()) {
+      setError("A wallet is already saved in this browser. Refresh to use it.");
+      return false;
+    }
+    if (!setAndSaveMetadata(wallet).ok) {
+      setError("Allow this site to save data in your browser, then try again.");
+      return false;
+    }
+    return true;
+  }
+
+  async function enterWallet(imported?: PasskeyWalletMetadata) {
+    if (blocked) return;
+    if (ready) return router.push("/dashboard");
     setBusy(true);
-    setStatusMessage(null);
-    setActivePanel("create");
+    setError("");
     try {
-      const reg = await registerBrowserPasskey({ label: labelInput });
-      const newMeta = {
-        version: 1 as const,
-        label: labelInput.trim() || "Lighthouse Owner",
-        credentialIdHex: reg.credentialIdHex,
-        credentialIdBase64Url: reg.credentialIdBase64Url,
-        ownerPubKeyX: reg.ownerPubKeyX,
-        ownerPubKeyY: reg.ownerPubKeyY,
-        walletAddress: null,
-        factoryAddress: LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory,
-        implementationAddress: null,
-        chainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
-        userSalt: reg.userSalt,
-        rpId: reg.rpId,
-        rpIdHash: reg.rpIdHash,
-        allowedOrigin: reg.allowedOrigin,
-        deployedOnChain: false,
-        createdAt: new Date().toISOString()
-      };
-      const saved = setAndSaveMetadata(newMeta);
-      if (!saved.ok) {
-        setStatusMessage({ ok: false, text: saved.error ?? "Failed storing metadata." });
+      const existing = metadata ?? imported;
+      if (existing) {
+        if (existing.allowedOrigin !== location.origin || existing.rpId !== location.hostname ||
+            existing.chainId !== LIGHTHOUSE_WEB_CONFIG.network.chainId) {
+          setError("Open the site where you created this wallet to use its passkey.");
+          return;
+        }
+        const result = await authenticateBrowserPasskey({
+          credentialIdHex: existing.credentialIdHex, rpId: existing.rpId
+        });
+        if (result.credentialIdHex !== existing.credentialIdHex) {
+          setError("Choose the passkey that belongs to this wallet.");
+          return;
+        }
+        if (metadata) unlockSession();
+        else if (!saveNewWallet(existing)) return;
       } else {
-        setStatusMessage({
-          ok: true,
-          text: factoryConfigured
-            ? "Passkey registered and public coordinates stored locally. Deriving smart wallet address..."
-            : "Passkey registered in browser and P-256 public key saved locally. WALLET NOT DEPLOYED: configure NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY when deployed to Atlantic."
-        });
+        const reg = await registerBrowserPasskey({ label: "My Lighthouse wallet" });
+        const newMeta = {
+          version: 1 as const,
+          label: "My Lighthouse wallet",
+          credentialIdHex: reg.credentialIdHex,
+          credentialIdBase64Url: reg.credentialIdBase64Url,
+          ownerPubKeyX: reg.ownerPubKeyX,
+          ownerPubKeyY: reg.ownerPubKeyY,
+          walletAddress: null,
+          factoryAddress: LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory,
+          implementationAddress: null,
+          chainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
+          userSalt: reg.userSalt,
+          rpId: reg.rpId,
+          rpIdHash: reg.rpIdHash,
+          allowedOrigin: reg.allowedOrigin,
+          deployedOnChain: false,
+          createdAt: new Date().toISOString()
+        };
+        if (!saveNewWallet(newMeta)) return;
       }
+      router.replace("/dashboard");
     } catch (err) {
-      setStatusMessage({ ok: false, text: formatWebAuthnError(err) });
+      setError(err instanceof Error && ["AbortError", "NotAllowedError"].includes(err.name)
+        ? "The passkey prompt closed. Try again when you’re ready."
+        : "We couldn’t use your passkey. Try again or open Help for other options.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleSignInWithPasskey() {
-    setBusy(true);
-    setStatusMessage(null);
-    setActivePanel("signin");
-    try {
-      if (!metadata) {
-        await authenticateBrowserPasskey();
-        setStatusMessage({
-          ok: false,
-          text: "Browser credential verified, but no Lighthouse wallet metadata is stored locally. Import wallet metadata or register a new passkey."
-        });
-        return;
-      }
-      await authenticateBrowserPasskey({
-        credentialIdHex: metadata.credentialIdHex,
-        rpId: metadata.rpId
-      });
-      unlockSession();
-      setStatusMessage({
-        ok: true,
-        text: "Passkey assertion verified locally (UI unlocked). Redirecting to dashboard..."
-      });
-      router.push("/dashboard");
-    } catch (err) {
-      setStatusMessage({ ok: false, text: formatWebAuthnError(err) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleInspectSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const res = saveWatchedAddress(addressInput);
-    if (!res.ok) {
-      setStatusMessage({ ok: false, text: res.error ?? "Invalid wallet address" });
+  function restore() {
+    const result = importWalletMetadataJson(backup);
+    if (!result.ok || !result.metadata) {
+      setError("Choose the wallet file exported from Lighthouse Settings.");
       return;
     }
-    setStatusMessage(null);
-    router.push("/dashboard");
-  }
-
-  function handleImportMetadata(e: React.FormEvent) {
-    e.preventDefault();
-    const res = importMetadata(importText);
-    if (!res.ok) {
-      setStatusMessage({ ok: false, text: res.error ?? "Failed importing metadata JSON." });
-      return;
-    }
-    setStatusMessage({
-      ok: true,
-      text: "Imported non-secret wallet metadata. Click Sign in with Passkey to verify your device credential."
-    });
-    setImportText("");
+    void enterWallet(result.metadata);
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground lighthouse-beacon-surface">
-      <header className="border-b border-border/50 bg-background/60 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8 lg:px-14">
-          <LighthouseLogo showTagline className="[&_span:first-child]:text-lg [&_svg]:h-10 [&_svg]:w-10" />
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/75 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm md:inline-flex">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  network?.rpcReachable ? "beacon-dot bg-emerald-500" : "bg-amber-500"
-                }`}
-              />
-              <span>Atlantic {LIGHTHOUSE_WEB_CONFIG.network.chainId}</span>
-            </div>
-            <ThemeSwitcher className="max-sm:[&_button]:px-1.5" />
-            <Button asChild variant="outline" className="rounded-full max-sm:px-2.5">
-              <Link href="/dashboard" aria-label="Open App">
-                <span className="hidden sm:inline">Open App</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
-        </div>
+    <div className="lighthouse-beacon-surface flex min-h-svh flex-col overflow-x-clip bg-background text-foreground">
+      <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8 sm:py-6 lg:px-14">
+        <LighthouseLogo className="gap-2 [&_span]:text-lg" />
+        <ThemeSwitcher className="[&_button]:min-h-9 max-sm:[&_button]:px-2.5" />
       </header>
 
-      <main>
-        <section className="relative mx-auto flex min-h-[min(74svh,760px)] max-w-[1480px] flex-col justify-center overflow-x-clip">
-          <div className="mx-auto w-full max-w-7xl px-5 pt-8 sm:px-8 min-[900px]:py-16 lg:px-14">
-            <div className="beacon-intro relative z-10 mx-auto max-w-lg min-[900px]:mx-0">
-              <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary backdrop-blur-sm">
-                <span className="beacon-dot h-1.5 w-1.5 rounded-full bg-primary" />
-                Pharos Atlantic Testnet
-              </p>
-              <h1 className="mt-6 text-[clamp(2.6rem,6.1vw,5.25rem)] font-semibold leading-[1.03] tracking-[-.065em]">
-                Your wallet.<br />
-                <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-blue-600 bg-clip-text text-transparent dark:from-cyan-200 dark:via-sky-300 dark:to-blue-400">Your passkey.</span>
-              </h1>
-              <p className="mt-6 max-w-[27rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Manage your Pharos wallet with your fingerprint, face or device PIN. No seed phrase required.
-              </p>
-              <div className="mt-8 flex max-w-md flex-wrap gap-3 max-sm:flex-col">
-                <Button
-                  type="button"
-                  variant="pill"
-                  size="pill"
-                  disabled={busy}
-                  onClick={() => setActivePanel(activePanel === "create" ? "none" : "create")}
-                  className="h-12 px-5 shadow-[0_6px_30px_rgba(34,211,238,.25)]"
-                >
-                  <Fingerprint className="h-4 w-4" />
-                  Create Passkey Wallet
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="pill"
-                  size="pill"
-                  disabled={busy}
-                  onClick={handleSignInWithPasskey}
-                  className="h-12 border border-border/80 bg-card/85 bg-none px-5 text-foreground shadow-sm backdrop-blur-md hover:border-primary/45 hover:bg-accent/80 hover:shadow-none"
-                >
-                  <KeyRound className="h-4 w-4 text-primary" />
-                  {busy && activePanel === "signin" ? "Waiting for Passkey..." : "Sign in with Passkey"}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="pill"
-                  onClick={() => setActivePanel(activePanel === "inspect" ? "none" : "inspect")}
-                  className="px-1.5 text-muted-foreground hover:bg-transparent hover:text-primary"
-                >
-                  <Search className="h-4 w-4" />
-                  Watch Address or Import Metadata
-                </Button>
-              </div>
-
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                {(!factoryConfigured || !chainState?.relayer.enabled || !chainState.relayer.configured) && "Wallet deployment unavailable. "}
-                Social and guardian recovery unavailable.
-              </p>
-
-              {statusMessage && (
-                <div
-                  role="status"
-                  className={`mt-5 w-full max-w-md rounded-2xl border p-3.5 text-left text-xs backdrop-blur-md ${
-                    statusMessage.ok
-                      ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-100"
-                      : "border-rose-500/35 bg-rose-500/12 text-rose-900 dark:bg-rose-950/70 dark:text-rose-100"
-                  }`}
-                >
-                  {statusMessage.text}
-                </div>
-              )}
-
-              {/* Create Passkey Panel */}
-              {activePanel === "create" && (
-                <form
-                  onSubmit={handleCreatePasskeyWallet}
-                  className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-3 border-primary/30 p-4 text-left text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">Register Hardware / Browser Passkey</span>
-                    <StatusBadge
-                      status={caps.isSecureContext && caps.webAuthnSupported ? "LOCAL PASS" : "BLOCKED"}
-                    />
-                  </div>
-                  <label htmlFor="passkey-label-input" className="block text-muted-foreground">
-                    Wallet Label (Public Metadata Only)
-                  </label>
-                  <Input
-                    id="passkey-label-input"
-                    value={labelInput}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="Lighthouse Owner"
-                  />
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-muted-foreground">
-                      RP ID: <span className="font-mono text-foreground">{typeof window !== "undefined" ? window.location.hostname : "localhost"}</span>
-                    </span>
-                    <Button type="submit" size="sm" variant="pill" disabled={busy}>
-                      {busy ? "Creating..." : "Register P-256 Passkey"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-
-              {/* Registered Metadata Summary */}
-              {metadata && (
-                <div className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-2.5 border-primary/30 p-4 text-left text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">{metadata.label}</span>
-                    <StatusBadge
-                      status={
-                        chainState?.wallet.deployed
-                          ? "ATLANTIC CONFIRMED — read-only"
-                          : "BLOCKED"
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
-                    <p>
-                      Status:{" "}
-                      <span className="font-semibold text-primary">
-                        {chainState?.wallet.deployed
-                          ? "DEPLOYED ON ATLANTIC"
-                          : "WALLET NOT DEPLOYED"}
-                      </span>
-                    </p>
-                    <p className="truncate">Wallet: {metadata.walletAddress ?? "Requires deployed factory"}</p>
-                    <p className="truncate">Qx: {metadata.ownerPubKeyX}</p>
-                    <p className="truncate">Qy: {metadata.ownerPubKeyY}</p>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <Button asChild size="sm" variant="pill">
-                      <Link href="/wallet">Open Passkey Wallet</Link>
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* Watch / Import Metadata Panel */}
-              {activePanel === "inspect" && (
-                <div className="lighthouse-glass-panel mt-5 w-full max-w-md space-y-4 border-primary/30 p-4 text-left text-xs">
-                  <form onSubmit={handleInspectSubmit} className="space-y-2.5">
-                    <label htmlFor="inspect-wallet-input" className="block font-medium text-foreground">
-                      Watch Public Address (Read-Only)
-                    </label>
-                    <Input
-                      id="inspect-wallet-input"
-                      value={addressInput}
-                      onChange={(e) => setAddressInput(e.target.value)}
-                      placeholder="0x..."
-                      className="font-mono text-xs"
-                    />
-                    <div className="flex justify-end">
-                      <Button type="submit" size="sm" variant="pill">
-                        Inspect on Dashboard
-                      </Button>
-                    </div>
-                  </form>
-
-                  <form onSubmit={handleImportMetadata} className="space-y-2 border-t border-border/70 pt-3">
-                    <label htmlFor="import-meta-input" className="block font-medium text-foreground">
-                      Import Exported Public Wallet JSON
-                    </label>
-                    <textarea
-                      id="import-meta-input"
-                      rows={3}
-                      value={importText}
-                      onChange={(e) => setImportText(e.target.value)}
-                      placeholder='{"schema":"lighthouse.passkey-wallet-metadata.v1",...}'
-                      className="w-full rounded-xl border border-input bg-background/85 p-2.5 font-mono text-[11px] text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">
-                        Importing metadata does not import the passkey key.
-                      </span>
-                      <Button type="submit" size="sm" variant="outline">
-                        <Upload className="h-3.5 w-3.5" />
-                        Import
-                      </Button>
-                    </div>
-                  </form>
-                </div>
-              )}
-            </div>
-          </div>
-          <BeaconScene />
-        </section>
-
-        {/* Three-Pillar Architecture Strip */}
-        <section
-          aria-label="Lighthouse core pillars"
-          className="relative z-10 mx-auto max-w-7xl px-5 pb-8 sm:px-8 lg:px-14"
-        >
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card className="lighthouse-interactive-row">
-              <CardContent className="flex items-start gap-3.5 p-5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-                  <Fingerprint className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-foreground">Passkey Custody (EIP-7951)</h2>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Hardware P-256 biometrics verified natively at Pharos precompile <span className="font-mono text-foreground">0x100</span> without seed phrases.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="lighthouse-interactive-row">
-              <CardContent className="flex items-start gap-3.5 p-5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-foreground">Scoped Agent GasKeys</h2>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    One secp256k1 key per agent with on-chain token, recipient, swap, per-tx, and lifetime caps.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="lighthouse-interactive-row">
-              <CardContent className="flex items-start gap-3.5 p-5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <Fuel className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-foreground">Native 0x53 Sponsorship</h2>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Independent sponsor opt-in via <span className="font-mono text-foreground">willPay</span> with zero access to owner funds and instant revocation.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-
-        <details className="group relative mx-auto max-w-7xl px-5 pb-12 sm:px-8 lg:px-14">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/75 px-5 py-4 text-sm font-medium text-foreground backdrop-blur-md transition-colors hover:border-primary/40 hover:bg-card [&::-webkit-details-marker]:hidden">
-            <span className="flex items-center gap-2.5">
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <span>Passkey &amp; relayer readiness</span>
-            </span>
-            <span className="flex items-center gap-3">
-              <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                Chain ID {LIGHTHOUSE_WEB_CONFIG.network.chainId}
+      <main className="relative mx-auto flex w-full max-w-[1480px] flex-1 flex-col justify-center min-[900px]:min-h-[560px]">
+        <BeaconScene />
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-6 sm:px-8 min-[900px]:py-14 lg:px-14">
+          <section className="beacon-intro mx-auto max-w-lg text-center min-[900px]:mx-0 min-[900px]:text-left">
+            <p className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <span className="beacon-dot size-2 rounded-full bg-primary" />
+              Pharos Atlantic Testnet
+            </p>
+            <h1 className="mt-3 text-[clamp(2.6rem,11vw,4rem)] font-semibold leading-[1.04] tracking-[-.06em] min-[900px]:mt-6 min-[900px]:text-[clamp(3.6rem,6.2vw,5.3rem)]">
+              {metadata ? <>Welcome <br className="hidden min-[900px]:block" /></> : <>Your wallet.<br /></>}
+              <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-blue-600 bg-clip-text text-transparent dark:from-cyan-200 dark:via-sky-300 dark:to-blue-400">
+                {metadata ? "back." : "Your passkey."}
               </span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
-            </span>
-          </summary>
-          <Card className="mt-3">
-            <CardContent className="space-y-4 p-5 pt-5">
-              <div className="space-y-2.5 text-xs [&>div]:flex-wrap [&>div]:gap-2">
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Lock className="h-3.5 w-3.5 text-primary" />
-                    Secure Context (HTTPS / localhost)
-                  </span>
-                  <span className="font-mono font-medium text-foreground">
-                    {caps.checked ? (caps.isSecureContext ? "Verified" : "Insecure") : "Checking..."}
-                  </span>
+            </h1>
+            <p className="mx-auto mt-4 max-w-[25rem] text-[15px] leading-relaxed text-muted-foreground sm:text-lg min-[900px]:mx-0 min-[900px]:mt-6">
+              {ready ? "Your wallet is unlocked on this device."
+                : metadata ? "Use your fingerprint, face or device PIN to unlock your wallet."
+                : "Create a wallet with your fingerprint, face or device PIN. No seed phrase to remember."}
+            </p>
+            <div className="mx-auto mt-6 max-w-sm space-y-3 min-[900px]:mx-0 min-[900px]:mt-8">
+              {metadata && (
+                <div className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card/65 p-3 text-left backdrop-blur">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Wallet size={19} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{metadata.label}</p>
+                    {metadata.walletAddress && <p className="font-mono text-xs text-muted-foreground">{shortenAddress(metadata.walletAddress)}</p>}
+                  </div>
                 </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Fingerprint className="h-3.5 w-3.5 text-primary" />
-                    WebAuthn API (ES256)
-                  </span>
-                  <span className="font-mono font-medium text-foreground">
-                    {caps.checked ? (caps.webAuthnSupported ? "Supported" : "Unsupported") : "Checking..."}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                    Platform Authenticator
-                  </span>
-                  <span className="font-mono font-medium text-foreground">
-                    {caps.platformAuthenticatorAvailable === null
-                      ? "Unknown"
-                      : caps.platformAuthenticatorAvailable
-                        ? "Available"
-                        : "Cross-Device"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                    P-256 Precompile (0x0100)
-                  </span>
-                  <StatusBadge status="ATLANTIC CONFIRMED — read-only" />
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                    Wallet factory
-                  </span>
-                  <ContractCodeBadge found={network?.contractCode?.walletFactory} />
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-                  <span className="text-muted-foreground">Owner relayer</span>
-                  <StatusBadge status={chainState?.relayer.enabled && chainState.relayer.configured ? "READY" : "BLOCKED"} />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">Stateless Metadata & No-Recovery Disclosure</p>
-                <p className="mt-1">
-                  Public passkey metadata stays in browser storage only (Block{" "}
-                  <span className="font-mono text-foreground">
-                    {network?.blockNumber ? `#${network.blockNumber}` : "read-only"}
-                  </span>
-                  ). Passkey private keys stay on your device; social/guardian recovery is not yet
-                  supported.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <Button asChild variant="default" size="sm">
-                  <Link href="/dashboard">Wallet Dashboard</Link>
-                </Button>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/wallet">Passkey Wallet</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </details>
+              )}
+              <Button type="button" variant="pill" size="pill" disabled={blocked}
+                onClick={() => enterWallet()} className="h-[54px] w-full text-base shadow-[0_8px_32px_rgba(34,211,238,.2)]">
+                {busy || !hydrated ? <LoaderCircle className="size-5 motion-safe:animate-spin" />
+                  : ready ? <ArrowRight size={20} /> : <Fingerprint size={21} />}
+                {!hydrated ? "Checking this device…" : busy ? "Confirm on your device…"
+                  : ready ? "Open wallet" : metadata ? "Unlock with passkey" : "Create passkey wallet"}
+              </Button>
+              {unsupported && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+                {caps.isSecureContext ? "Open Lighthouse in a browser that supports passkeys." : "Open Lighthouse over HTTPS to use passkeys."}
+              </p>}
+              {error && !panel && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
+              {!metadata && hydrated && (
+                <button type="button" onClick={() => show("import")} disabled={busy}
+                  className="min-h-11 w-full text-sm text-muted-foreground hover:text-foreground">
+                  Already have a wallet? <span className="font-semibold text-sky-700 dark:text-primary">Import wallet</span>
+                </button>
+              )}
+              {metadata && <p className="flex items-center justify-center gap-1.5 pt-1 text-xs text-muted-foreground">
+                <ShieldCheck size={15} /> Your passkey protects every approval.
+              </p>}
+            </div>
+          </section>
+        </div>
       </main>
+
+      <footer className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-5 pb-4 text-sm text-muted-foreground sm:px-8 sm:pb-6 lg:px-14">
+        <button type="button" onClick={() => show("help")} className="flex min-h-11 items-center gap-2 hover:text-foreground">
+          <CircleHelp size={16} /> Help
+        </button>
+        {!metadata && hydrated && <button type="button" onClick={() => show("watch")} className="flex min-h-11 items-center gap-2 hover:text-foreground">
+          <Eye size={16} /> Watch an address
+        </button>}
+      </footer>
+
+      <Dialog open={panel !== null} onOpenChange={open => { if (!open) show(null); }}>
+        <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto rounded-3xl p-5 sm:p-7">
+          {panel === "import" && <>
+            <FolderOpen className="size-7 text-primary" />
+            <DialogTitle className="text-xl">Bring your wallet here</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed">
+              Choose the file from Settings → Export Metadata JSON on your original device. You’ll also need your passkey.
+            </DialogDescription>
+            <input aria-label="Wallet file" type="file" accept=".json,application/json" disabled={busy}
+              className="w-full min-w-0 rounded-xl border p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-foreground"
+              onChange={async e => {
+                const file = e.target.files?.[0];
+                setBackup("");
+                setError("");
+                if (!file) return;
+                try {
+                  if (file.size > 65536) throw new Error();
+                  setBackup(await file.text());
+                } catch { setError("Choose a Lighthouse wallet file smaller than 64 KB."); }
+              }} />
+            <details className="min-w-0 text-sm text-muted-foreground">
+              <summary className="cursor-pointer py-2">Paste wallet details instead</summary>
+              <textarea aria-label="Wallet details" className="mt-2 w-full rounded-xl border bg-background p-3 text-base" rows={3}
+                disabled={busy} value={backup} onChange={e => { setBackup(e.target.value); setError(""); }} />
+            </details>
+            <Button variant="pill" size="pill" disabled={blocked || !backup.trim()} onClick={restore}>
+              {busy ? "Confirm on your device…" : "Continue with passkey"}
+            </Button>
+          </>}
+          {panel === "watch" && <>
+            <Eye className="size-7 text-primary" />
+            <DialogTitle className="text-xl">Watch an address</DialogTitle>
+            <DialogDescription className="text-sm">View a public balance without signing in. You won’t be able to send funds.</DialogDescription>
+            <form className="min-w-0 space-y-4" onSubmit={event => {
+              event.preventDefault();
+              if (!saveWatchedAddress(address.trim()).ok) return setError("Enter a valid address starting with 0x.");
+              router.push("/dashboard");
+            }}>
+              <Input aria-label="Public address" value={address} autoComplete="off" placeholder="0x…"
+                className="h-12 text-base" onChange={e => { setAddress(e.target.value); setError(""); }} />
+              <Button variant="pill" size="pill" className="w-full" disabled={!address.trim()}>View balance</Button>
+            </form>
+          </>}
+          {panel === "help" && <>
+            <ShieldCheck className="size-7 text-primary" />
+            <DialogTitle className="text-xl">Using your passkey</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed">
+              Your device keeps your passkey. Lighthouse can’t recover a lost passkey. Keep access to it before changing devices.
+            </DialogDescription>
+            <p className="text-sm leading-relaxed">To use another device, export your wallet file in Settings. You’ll need the file and the original passkey on the same site.</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {metadata ? "This browser saves one wallet. To create another, use a separate browser profile so this one stays safe."
+                : "Creating a passkey saves your wallet on this device. Deploying it on the testnet is a separate step in Wallet."}
+            </p>
+          </>}
+          {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

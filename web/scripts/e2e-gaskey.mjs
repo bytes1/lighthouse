@@ -70,8 +70,8 @@ try {
 
   const click = name => page.getByRole("button", { name, exact: true }).click();
   await page.goto(base);
-  await click("Create Passkey Wallet");
-  await click("Register P-256 Passkey");
+  await click("Create passkey wallet");
+  await page.waitForURL("**/dashboard");
   await page.waitForFunction(() => !!localStorage.getItem("lighthouse.passkeyWallet.v1"));
   await page.goto(base + "/agents");
   for (const [field, value] of [

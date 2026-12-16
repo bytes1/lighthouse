@@ -4,14 +4,44 @@
   pointer-events: none;
 }
 
-.scene svg {
+.scene > svg {
   width: 135%;
   max-width: none;
   margin: -6% 0 -5% -35%;
   mask-image: linear-gradient(transparent, black 15% 78%, transparent);
 }
 
-.scene button { pointer-events: auto; }
+.scene button {
+  pointer-events: auto;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+
+@media (max-width: 899px) {
+  .scene {
+    width: min(100%, 560px);
+    height: clamp(132px, 30svh, 340px);
+    margin: 0 auto;
+    flex-shrink: 0;
+    mask-image: linear-gradient(transparent, black 10% 84%, transparent);
+  }
+  .scene > svg {
+    position: absolute;
+    width: min(144%, 55svh);
+    top: 50%;
+    left: 50%;
+    transform: translate(-63%, -50%);
+    margin: 0;
+    mask-image: radial-gradient(ellipse 37% 53% at 63% 50%, black 50%, transparent 100%);
+  }
+  .scene button { bottom: 17%; right: 5%; }
+}
+
+@media (max-height: 500px) and (max-width: 899px) {
+  .scene { display: none; }
+}
 
 :global(html:not(.dark)) .scene {
   --twilight: #78c5fa;
@@ -27,7 +57,7 @@
     transform: translateY(-50%);
   }
 
-  .scene svg {
+  .scene > svg {
     width: 100%;
     margin: 0;
     mask-image: linear-gradient(to right, transparent 13%, black 49% 88%, transparent),
