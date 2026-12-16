@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   Download,
@@ -55,6 +56,7 @@ export function SettingsView() {
   const [exportedPreview, setExportedPreview] = useState<string | null>(null);
   const [importInput, setImportInput] = useState("");
   const [passkeyNotice, setPasskeyNotice] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [networkConfigOpen, setNetworkConfigOpen] = useState(false);
 
   useEffect(() => {
     if (watchedAddress) setInput(watchedAddress);
@@ -330,48 +332,73 @@ export function SettingsView() {
       {/* Right: Centralized Config, Relayer & Capabilities */}
       <div className="space-y-6 lg:col-span-6">
         <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <CardTitle>Network, Contracts & Relayer Configuration</CardTitle>
-            </div>
-            <CardDescription>Open a contract address in the Atlantic explorer.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            {[
-              ["Network", `${LIGHTHOUSE_WEB_CONFIG.network.name} (${LIGHTHOUSE_WEB_CONFIG.network.chainId})`],
-              ["P-256 Precompile", LIGHTHOUSE_WEB_CONFIG.protocol.p256Precompile],
-              ["SponsorRegistry", LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry],
-              ["WebAuthnVerifier", LIGHTHOUSE_WEB_CONFIG.deployments.webAuthnVerifier ?? "Not Deployed"],
-              ["WalletFactory", LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory ?? "Not Deployed"],
-              ["Wallet implementation", chainState?.factory.implementationAddress ?? "Unavailable"],
-              ["GasKeyRegistry", LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry ?? "Not Deployed"],
-              ["LighthouseSponsor", LIGHTHOUSE_WEB_CONFIG.deployments.lighthouseSponsor ?? "Not Deployed"],
-              [
-                "Relayer Enabled",
-                chainState?.relayer
-                  ? `${String(chainState.relayer.enabled)} (${chainState.relayer.feePayerMode})`
-                  : "false (disabled by default)"
-              ]
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="flex flex-col justify-between gap-1 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2 sm:flex-row sm:items-center"
-              >
-                <span className="text-muted-foreground">{label}</span>
-                {/^0x[0-9a-f]{40}$/i.test(value) ? (
-                  <a
-                    className="break-all font-mono text-[11px] text-primary hover:underline"
-                    href={`${LIGHTHOUSE_WEB_CONFIG.network.explorerUrl}/address/${value}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {value}
-                  </a>
-                ) : <span className="break-all font-mono text-[11px]">{value}</span>}
+          <CardHeader className="p-0">
+            <button
+              type="button"
+              aria-expanded={networkConfigOpen}
+              aria-controls="network-contracts-relayer-panel"
+              onClick={() => setNetworkConfigOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl p-6 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                  <CardTitle>Network, Contracts & Relayer Configuration</CardTitle>
+                </div>
+                <CardDescription className="mt-1">
+                  {networkConfigOpen
+                    ? "Open a contract address in the Atlantic explorer."
+                    : `${LIGHTHOUSE_WEB_CONFIG.network.name} (${LIGHTHOUSE_WEB_CONFIG.network.chainId}) · Expand to inspect contracts & relayer`}
+                </CardDescription>
               </div>
-            ))}
-          </CardContent>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                {networkConfigOpen ? "Hide" : "Show"}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${networkConfigOpen ? "rotate-180" : ""}`}
+                />
+              </span>
+            </button>
+          </CardHeader>
+          {networkConfigOpen && (
+            <CardContent
+              id="network-contracts-relayer-panel"
+              className="space-y-2 border-t border-border/60 pt-4 text-xs"
+            >
+              {[
+                ["Network", `${LIGHTHOUSE_WEB_CONFIG.network.name} (${LIGHTHOUSE_WEB_CONFIG.network.chainId})`],
+                ["P-256 Precompile", LIGHTHOUSE_WEB_CONFIG.protocol.p256Precompile],
+                ["SponsorRegistry", LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry],
+                ["WebAuthnVerifier", LIGHTHOUSE_WEB_CONFIG.deployments.webAuthnVerifier ?? "Not Deployed"],
+                ["WalletFactory", LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory ?? "Not Deployed"],
+                ["Wallet implementation", chainState?.factory.implementationAddress ?? "Unavailable"],
+                ["GasKeyRegistry", LIGHTHOUSE_WEB_CONFIG.deployments.gasKeyRegistry ?? "Not Deployed"],
+                ["LighthouseSponsor", LIGHTHOUSE_WEB_CONFIG.deployments.lighthouseSponsor ?? "Not Deployed"],
+                [
+                  "Relayer Enabled",
+                  chainState?.relayer
+                    ? `${String(chainState.relayer.enabled)} (${chainState.relayer.feePayerMode})`
+                    : "false (disabled by default)"
+                ]
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex flex-col justify-between gap-1 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2 sm:flex-row sm:items-center"
+                >
+                  <span className="text-muted-foreground">{label}</span>
+                  {/^0x[0-9a-f]{40}$/i.test(value) ? (
+                    <a
+                      className="break-all font-mono text-[11px] text-primary hover:underline"
+                      href={`${LIGHTHOUSE_WEB_CONFIG.network.explorerUrl}/address/${value}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {value}
+                    </a>
+                  ) : <span className="break-all font-mono text-[11px]">{value}</span>}
+                </div>
+              ))}
+            </CardContent>
+          )}
         </Card>
 
         <Card>

@@ -168,8 +168,17 @@ async function main() {
     await page.waitForSelector("text=Insufficient PHRS balance for requested transfer.", { timeout: 10_000 });
     await page.screenshot({ path: path.join(ARTIFACT_DIR, "part08-wallet-1440.png"), fullPage: true });
 
-    // 4. Test /settings metadata export, lock/unlock, theme persistence across reload
+    // 4. Test /settings dropdown, metadata export, lock/unlock, theme persistence across reload
     await page.goto(`${BASE_URL}/settings`, { waitUntil: "networkidle" });
+    const netConfigToggle = page.getByRole("button", { name: /Network, Contracts & Relayer Configuration/i });
+    assert((await netConfigToggle.getAttribute("aria-expanded")) === "false", "Network config dropdown should start collapsed");
+    await netConfigToggle.click();
+    assert((await netConfigToggle.getAttribute("aria-expanded")) === "true", "Network config dropdown should expand on click");
+    await page.waitForSelector("text=WalletFactory");
+    await checkNoHorizontalOverflow(page, "/settings", 1440);
+    await netConfigToggle.click();
+    assert((await netConfigToggle.getAttribute("aria-expanded")) === "false", "Network config dropdown should collapse on second click");
+
     await page.getByRole("button", { name: /Export Metadata JSON/i }).click();
     await page.waitForSelector("text=Exported Non-Secret Metadata");
     await page.getByRole("button", { name: /Lock Wallet UI/i }).click();
