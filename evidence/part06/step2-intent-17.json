@@ -1,0 +1,21 @@
+{
+  "hash": "0xfa63a5422c2d4bd992db9a2be48c5428d26e16885b10a85ebc2ffecc24de7395",
+  "sender": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+  "tx": {
+    "chainId": "688689",
+    "nonce": "17",
+    "maxPriorityFeePerGas": "0",
+    "maxFeePerGas": "10000000000",
+    "gasLimit": "100000",
+    "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+    "value": "0",
+    "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001",
+    "accessList": [],
+    "payer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+    "payerData": "0x"
+  },
+  "previewBlock": "34844343",
+  "willing": true,
+  "decision": 9,
+  "budgetWei": "0"
+}

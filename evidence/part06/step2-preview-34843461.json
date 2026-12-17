@@ -1,0 +1,150 @@
+{
+  "mode": "READ_ONLY",
+  "receipts": "NOT_RUN",
+  "blockNumber": "34843461",
+  "revision": "9e5d8d65ab04525ca082cc3f1d99bc3fba689e9d",
+  "sender": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+  "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+  "custom": "0xc6b9400170389ba5938c6d271b76496cb6aba501",
+  "faucet": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+  "targeted": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+  "challenge": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "nonce": "16",
+  "pendingNonce": "16",
+  "balanceWei": "3914028952000000000",
+  "gasPriceWei": "10000000000",
+  "maxSenderCostWei": "3000000000000000",
+  "runResult": "1",
+  "allowanceWei": "10000000000000000",
+  "period": "20804",
+  "granted": false,
+  "budgetWei": "0",
+  "decision": 9,
+  "reserveWei": "1000000000000000",
+  "remainingWei": "0",
+  "checks": [
+    {
+      "name": "faucet",
+      "type": "0x53",
+      "tx": {
+        "chainId": "688689",
+        "nonce": "16",
+        "maxPriorityFeePerGas": "0",
+        "maxFeePerGas": "10000000000",
+        "gasLimit": "100000",
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001",
+        "accessList": [],
+        "payer": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+        "payerData": "0x"
+      },
+      "maxCostWei": "1000000000000000",
+      "lockedWei": "999948771439000000000",
+      "capWei": "20000000000",
+      "willing": true
+    },
+    {
+      "name": "targeted",
+      "type": "0x53",
+      "tx": {
+        "chainId": "688689",
+        "nonce": "17",
+        "maxPriorityFeePerGas": "0",
+        "maxFeePerGas": "10000000000",
+        "gasLimit": "100000",
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001",
+        "accessList": [],
+        "payer": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
+        "payerData": "0x"
+      },
+      "maxCostWei": "1000000000000000",
+      "lockedWei": "999982127761000000000",
+      "capWei": "20000000000",
+      "willing": true
+    },
+    {
+      "name": "challenge",
+      "type": "0x53",
+      "tx": {
+        "chainId": "688689",
+        "nonce": "18",
+        "maxPriorityFeePerGas": "0",
+        "maxFeePerGas": "10000000000",
+        "gasLimit": "100000",
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001",
+        "accessList": [],
+        "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "payerData": "0x"
+      },
+      "maxCostWei": "1000000000000000",
+      "lockedWei": "409988661750000000000",
+      "capWei": "20000000000",
+      "willing": false
+    }
+  ],
+  "boundaries": [
+    {
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+        "nonce": "16",
+        "gasLimit": "100000",
+        "maxFeePerGas": "10000000000",
+        "maxPriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      },
+      "expected": "INVALID_CALLDATA_LEN",
+      "willing": false,
+      "reason": "INVALID_CALLDATA_LEN"
+    },
+    {
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+        "nonce": "16",
+        "gasLimit": "100000",
+        "maxFeePerGas": "10000000000",
+        "maxPriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      },
+      "expected": "INVALID_TARGET",
+      "willing": false,
+      "reason": "INVALID_TARGET"
+    },
+    {
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xc176c1c6cdf68c852a8b4b80ddbcb9aaccf44e27",
+        "nonce": "16",
+        "gasLimit": "100000",
+        "maxFeePerGas": "10000000000",
+        "maxPriorityFeePerGas": "0",
+        "calls": [],
+        "payerData": "0x"
+      },
+      "expected": "INVALID_CALL_COUNT",
+      "willing": false,
+      "reason": "INVALID_CALL_COUNT"
+    }
+  ],
+  "blockers": []
+}

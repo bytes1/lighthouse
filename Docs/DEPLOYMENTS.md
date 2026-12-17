@@ -131,3 +131,9 @@ ATLANTIC CONFIRMED read-only wallet API snapshot at block 34786387. The local ow
 
 ### Independent Step 2 observations - 2026-12-17
 ATLANTIC CONFIRMED via eth_call only. See evidence/part06/step2-preview-34843461.json. At block 34843461 the test deployer had no grant and zero ChallengeSponsor budget. ReferenceApp.run(1) returned 1. FaucetSponsor and TargetedSponsor returned true, ChallengeSponsor returned false with checkPayment decision 9. LighthouseSponsor rejected the ReferenceApp calldata length, a no-code target and an empty call list. Factory.isDeployed checks code length only, explaining the initial expectation mismatch preserved at block 34843369. No deployment, transaction, assigned quota or pool use.
+
+### Independent Atlantic receipts - 2026-12-17
+No deployment changes. ATLANTIC CONFIRMED for ReferenceApp.run(1), chain 688689, type 0x53. See SUBMISSION_PROOF.md for fee reconciliation.
+- FaucetSponsor block 34844314 status 1 hash 0x0b91eb9afe97c68bf62adf90235e47a2bc99fc35275031276ca2980120e11b04
+- TargetedSponsor block 34844356 status 1 hash 0xfa63a5422c2d4bd992db9a2be48c5428d26e16885b10a85ebc2ffecc24de7395
+- ChallengeSponsor block 34844403 status 0 hash 0x7403d95d9454d1f3d6bd85a7bf2141c739112649d8fcda602c7913c50de52e10. Sender paid 28612000000000 wei.

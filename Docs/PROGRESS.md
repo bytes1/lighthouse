@@ -296,3 +296,6 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 ### Part 06 independent Step 2 preflight - 2026-12-17
 - LOCAL PASS with pnpm build:sdk, pnpm test:sdk (41/41) and WSL ~/.foundry/bin/forge test --offline --hardfork osaka (52/52). The legacy /home/Gijo path was unavailable. Corrected checksum-sensitive test fixtures and the expected ReferenceApp rejection after the first preview.
 - ATLANTIC CONFIRMED read-only with pnpm verify:step2 --save at 34843461. All three sponsor previews and three Lighthouse policy checks matched. Live receipt collection NOT RUN. Original assigned cases unchanged.
+
+### Part 06 independent live evidence - 2026-12-17
+ATLANTIC CONFIRMED for the organizer alternative. Nonces 16 and 17 succeeded and 18 produced the expected sender-paid rejection. Re-read all three receipts and adjacent state with --inspect. LOCAL PASS for pnpm build:sdk, pnpm test:sdk (41/41) and node --check. First preflight stopped before signing, then a fresh check succeeded. One broadcast per nonce. Original assigned suite NOT RUN.
