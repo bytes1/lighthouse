@@ -302,3 +302,7 @@ ATLANTIC CONFIRMED for the organizer alternative. Nonces 16 and 17 succeeded and
 
 ### FaucetSponsor wallet eligibility - 2026-12-17
 ATLANTIC CONFIRMED read-only policy checks at 34846379 and 34846408. Initial RPC rate limit resolved with paced requests. Four positive individual willPay calls at 10 gwei and four at 4 gwei. Signed wallet execution and transaction admission NOT RUN.
+
+### Owner FaucetSponsor integration - 2026-12-17
+- LOCAL PASS for pnpm typecheck:web, pnpm test:web (33/33), pnpm build:web and pnpm --dir web exec node scripts/e2e-gaskey.mjs (virtual passkey, SIMULATED relay and registry). The source guard initially rejected a test reference to a server environment name. The fixture now injects an ephemeral signer.
+- Scoped factory deployment, transfers and GasKey authorization/revocation use native 0x53 in faucet mode. Mock tests cover decoded submissions, grant scope, denial, allowance, nonce, cap and estimate guards, and receipt attribution. Live broadcasts for these four actions NOT RUN.

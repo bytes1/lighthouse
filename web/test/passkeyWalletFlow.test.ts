@@ -48,7 +48,8 @@ describe("Part 08 passkey wallet flow & relayer security", () => {
   it("restricts the local signer to the existing wallet and exact localhost origin", async () => {
     const env = { RELAYER_ENABLED: "true", RELAYER_PRIVATE_KEY: RELAYER_PK,
       RELAYER_LOCAL_WALLET: RECIPIENT_ADDR, RELAYER_SPONSOR_ADDRESS: TOKEN_ADDR };
-    const settings = readRelayerEnvSettings(env);
+    expect(readRelayerEnvSettings(env).enabled).toBe(false);
+    const settings = readRelayerEnvSettings({ ...env, RELAYER_SPONSOR_ADDRESS: "" });
     expect(settings.sponsorAddress).toBeNull();
     expect(readRelayerEnvSettings({ ...env, RELAYER_LOCAL_WALLET: "" }).enabled).toBe(false);
     const gate = { settings, clientKey: "local", authTokenHeader: null, bodyBytes: 1,

@@ -52,8 +52,9 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     txHash: result.txHash,
+    uncertain: result.status === 202,
     walletAddress: result.walletAddress,
     feePayerStatus: result.feePayerStatus,
     explorerUrl: `${LIGHTHOUSE_WEB_CONFIG.network.explorerUrl}/tx/${result.txHash}`
-  });
+  }, { status: result.status });
 }

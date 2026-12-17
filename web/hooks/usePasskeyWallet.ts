@@ -53,8 +53,10 @@ export interface OnChainWalletStateResponse {
     relayerAddress: Address | null;
     relayerBalanceWei: string | null;
     sponsorshipEligible: boolean;
+    faucetEnabled: boolean;
+    faucetAllowanceWei: string | null;
     feePayerMode:
-      | "NATIVE_SPONSORSHIP_CONFIRMED"
+      | "SPONSORSHIP_AVAILABLE"
       | "RELAYER_FUNDED"
       | "SPONSORSHIP_UNAVAILABLE";
     disclaimer: string;

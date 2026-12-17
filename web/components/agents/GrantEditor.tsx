@@ -74,7 +74,7 @@ export function GrantEditor({ review, disabled }: { review: (form: GrantForm) =>
           {input("expires", "Expires at (local time)", "", "datetime-local")}
           <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
             <label className="flex items-center gap-2 text-sm font-medium">
-              <Fuel className="h-4 w-4 text-primary" /> Request gas sponsorship
+              <Fuel className="h-4 w-4 text-primary" /> Request sponsorship for future agent transactions
               <input className="ml-auto size-4 accent-cyan-500" type="checkbox" checked={requestGas}
                 onChange={e => setRequestGas(e.target.checked)} />
             </label>

@@ -41,6 +41,7 @@ import {
 } from "@lighthouse/sdk";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { calldataFor, digestFor, type Approval } from "@/lib/lighthouse/gasKeys";
+import { faucet, faucetAllowance, previewFaucet, SponsorshipDenied } from "./faucet";
 import type { FeePayerStatus } from "@/lib/lighthouse/activityStore";
 
 if (typeof window !== "undefined") {
@@ -71,8 +72,10 @@ export interface RelayerPublicStatus {
   relayerAddress: Address | null;
   relayerBalanceWei: string | null;
   sponsorshipEligible: boolean;
+  faucetEnabled: boolean;
+  faucetAllowanceWei: string | null;
   feePayerMode:
-    | "NATIVE_SPONSORSHIP_CONFIRMED"
+    | "SPONSORSHIP_AVAILABLE"
     | "RELAYER_FUNDED"
     | "SPONSORSHIP_UNAVAILABLE";
   disclaimer: string;
@@ -122,11 +125,11 @@ export function readRelayerEnvSettings(
     rpmRaw && /^\d+$/.test(rpmRaw) ? Math.max(1, Number(rpmRaw)) : 10;
 
   return {
-    enabled,
+    enabled: enabled && (!sponsorRaw || (!!sponsorAddress && (!scoped || sponsorAddress === faucet))),
     signer,
     authToken: env.RELAYER_AUTH_TOKEN?.trim() || null,
     localWallet,
-    sponsorAddress: scoped ? null : sponsorAddress,
+    sponsorAddress: scoped && sponsorAddress !== faucet ? null : sponsorAddress,
     maxGasLimit,
     maxRequestsPerMinute
   };
@@ -175,6 +178,9 @@ export function checkRelayerSecurityGates(params: {
   if (params.settings.localWallet &&
       (params.originHeader !== "http://localhost:3000" || params.hostHeader !== "localhost:3000")) {
     return { ok: false, status: 403, code: "LOCAL_ORIGIN_REQUIRED", error: "Use http://localhost:3000." };
+  }
+  if (params.settings.sponsorAddress === faucet && (!params.originHeader || !params.hostHeader)) {
+    return { ok: false, status: 403, code: "ORIGIN_REQUIRED", error: "Origin required." };
   }
   if (params.originHeader && params.hostHeader) {
     try {
@@ -231,11 +237,14 @@ export async function getRelayerPublicStatus(
   const relayerAddress = settings.signer?.address ?? null;
   let relayerBalanceWei: string | null = null;
   let sponsorshipEligible = false;
+  const faucetEnabled = settings.sponsorAddress === faucet;
+  let remaining: bigint | null = null;
 
   if (transport && relayerAddress) {
     const bal = await getBalance(transport, relayerAddress, "latest").catch(() => null);
     relayerBalanceWei = bal !== null ? bal.toString() : null;
 
+    if (faucetEnabled) remaining = await faucetAllowance(transport, relayerAddress).catch(() => null);
     if (settings.sponsorAddress) {
       const reg = await readSponsorRegistryAccount(
         transport,
@@ -243,15 +252,15 @@ export async function getRelayerPublicStatus(
         settings.sponsorAddress
       ).catch(() => null);
       sponsorshipEligible = Boolean(
-        reg && !reg.registryPaused && reg.lockedBalanceWei > 0n && reg.pendingWithdrawalWei === 0n
+        (!faucetEnabled || (remaining ?? 0n) > 0n) && reg && !reg.registryPaused && reg.lockedBalanceWei > 0n && reg.pendingWithdrawalWei === 0n
       );
     }
   }
 
   const feePayerMode: RelayerPublicStatus["feePayerMode"] = !settings.enabled || !settings.signer
     ? "SPONSORSHIP_UNAVAILABLE"
-    : sponsorshipEligible
-      ? "NATIVE_SPONSORSHIP_CONFIRMED"
+    : settings.sponsorAddress
+      ? (sponsorshipEligible ? "SPONSORSHIP_AVAILABLE" : "SPONSORSHIP_UNAVAILABLE")
       : "RELAYER_FUNDED";
 
   return {
@@ -261,6 +270,8 @@ export async function getRelayerPublicStatus(
     relayerAddress,
     relayerBalanceWei,
     sponsorshipEligible,
+    faucetEnabled,
+    faucetAllowanceWei: remaining?.toString() ?? null,
     feePayerMode,
     disclaimer:
       "Relayer holds no wallet ownership or asset permissions. Per-instance rate limits are advisory only on serverless deployments."
@@ -437,14 +448,33 @@ export async function inspectWalletOnChain(
   };
 }
 
-async function signAndBroadcastRelayerTx(params: {
+type RelayRequest = {
   transport: JsonRpcTransport;
   settings: RelayerEnvSettings;
   to: Address;
   data: Hex;
   gasLimit: bigint;
   useSponsored0x53?: boolean;
-}): Promise<{
+  deploymentWallet?: Address;
+};
+
+// Serialize the local signer's nonce check through submission within this process.
+const busySigners = new Set<Address>();
+async function signAndBroadcastRelayerTx(params: RelayRequest) {
+  const sender = params.settings.signer?.address;
+  if (!sender || busySigners.has(sender)) {
+    return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE" as const, txHash: undefined,
+      error: "Relay unavailable or busy. Refresh before reviewing again." };
+  }
+  busySigners.add(sender);
+  try {
+    return await sendOnce(params);
+  } finally {
+    busySigners.delete(sender);
+  }
+}
+
+async function sendOnce(params: RelayRequest): Promise<{
   ok: boolean;
   txHash?: Hex;
   feePayerStatus: FeePayerStatus;
@@ -463,8 +493,12 @@ async function signAndBroadcastRelayerTx(params: {
   }
 
   const scoped = params.settings.localWallet;
-  if (scoped && (getAddress(params.to) !== scoped || params.useSponsored0x53 ||
-      await getRpcChainId(params.transport) !== 688689n)) {
+  const useFaucet = params.settings.sponsorAddress === faucet;
+  const scopedDeploy = useFaucet && !!scoped && params.deploymentWallet === scoped &&
+    params.to === LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory;
+  if ((scoped && !scopedDeploy && getAddress(params.to) !== scoped) ||
+      (params.useSponsored0x53 && !params.settings.sponsorAddress) ||
+      await getRpcChainId(params.transport) !== 688689n) {
     return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE", error: "Outside local relay scope." };
   }
   const [nonce, gasPriceHex, relayerBal, pending] = await Promise.all([
@@ -475,7 +509,7 @@ async function signAndBroadcastRelayerTx(params: {
   ]);
 
   const maxFeePerGas = BigInt(gasPriceHex);
-  if (nonce !== pending || maxFeePerGas <= 0n || (scoped && maxFeePerGas > 10_000_000_000n)) {
+  if (nonce !== pending || maxFeePerGas <= 0n || ((scoped || useFaucet) && maxFeePerGas > 10_000_000_000n)) {
     return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE",
       error: "Pending relayer transaction or gas price outside relay limits." };
   }
@@ -486,18 +520,18 @@ async function signAndBroadcastRelayerTx(params: {
   let rawTx: Hex;
   let expectedTxHash: Hex;
 
-  if (params.useSponsored0x53 && params.settings.sponsorAddress) {
-    const reg = await readSponsorRegistryAccount(
-      params.transport,
-      LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry,
-      params.settings.sponsorAddress
-    ).catch(() => null);
-    if (!reg || reg.registryPaused || reg.pendingWithdrawalWei > 0n || reg.lockedBalanceWei < requiredWei) {
-      return {
-        ok: false,
-        feePayerStatus: "SPONSORSHIP_UNAVAILABLE",
-        error: "Configured relayer sponsor vault is ineligible or underfunded; refusing silent sender-paid fallback."
-      };
+  if ((useFaucet || params.useSponsored0x53) && params.settings.sponsorAddress) {
+    if (!useFaucet) {
+      const reg = await readSponsorRegistryAccount(
+        params.transport, LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry, params.settings.sponsorAddress
+      ).catch(() => null);
+      if (!reg || reg.registryPaused || reg.pendingWithdrawalWei > 0n || reg.lockedBalanceWei < requiredWei) {
+        return {
+          ok: false,
+          feePayerStatus: "SPONSORSHIP_UNAVAILABLE",
+          error: "Configured sponsor vault is unavailable. No transaction sent."
+        };
+      }
     }
 
     const req0x53 = buildSponsoredTransactionRequest({
@@ -512,10 +546,19 @@ async function signAndBroadcastRelayerTx(params: {
       payer: params.settings.sponsorAddress,
       payerData: "0x"
     });
-    const signed0x53 = await signSponsoredTransaction(req0x53, signer);
+    let request = req0x53;
+    if (useFaucet) {
+      try {
+        request = await previewFaucet(params.transport, signer.address, req0x53);
+      } catch (err) {
+        return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE",
+          error: err instanceof SponsorshipDenied ? err.message : "Could not verify FaucetSponsor. No transaction sent." };
+      }
+    }
+    const signed0x53 = await signSponsoredTransaction(request, signer);
     rawTx = signed0x53.rawTx;
     expectedTxHash = signed0x53.txHash;
-    feePayerStatus = "NATIVE_SPONSORSHIP_CONFIRMED";
+    feePayerStatus = "SPONSORSHIP_REQUESTED";
   } else {
     if (relayerBal < requiredWei) {
       return {
@@ -554,7 +597,7 @@ async function signAndBroadcastRelayerTx(params: {
         outcome.status === "AMBIGUOUS_SUBMISSION"
           ? "FEE_ATTRIBUTION_INCONCLUSIVE"
           : feePayerStatus,
-      error: outcome.message
+      error: "The relay could not confirm submission. Check the original transaction before retrying."
     };
   }
 
@@ -628,6 +671,7 @@ export async function relayGasKey(
     : action.grantId;
   const result = await signAndBroadcastRelayerTx({
     transport, settings, to: wallet, data,
+    useSponsored0x53: body.preferSponsored === true,
     gasLimit: action.kind === "authorize" ? 950_000n : 450_000n
   });
   return { ...result, grantId };
@@ -657,7 +701,7 @@ export async function validateAndRelayDeployWallet(params: {
   feePayerStatus?: FeePayerStatus;
   error?: string;
 }> {
-  if (params.settings.localWallet) {
+  if (params.settings.localWallet && params.settings.sponsorAddress !== faucet) {
     return { ok: false, status: 403, code: "DEPLOY_DISABLED", error: "Local relay only serves an existing wallet." };
   }
   if (!params.trustedFactoryAddress) {
@@ -729,13 +773,21 @@ export async function validateAndRelayDeployWallet(params: {
     };
   }
 
+  if (params.settings.localWallet && (getAddress(predicted) !== params.settings.localWallet ||
+      identity.allowedOrigin !== "http://localhost:3000")) {
+    return { ok: false, status: 403, code: "WALLET_OUT_OF_SCOPE", error: "Wallet outside relay scope." };
+  }
+
   const alreadyDeployed = await readContract<boolean>(
     params.transport,
     params.trustedFactoryAddress,
     LIGHTHOUSE_WALLET_FACTORY_ABI,
     "isDeployed",
     [predicted]
-  ).catch(() => false);
+  ).catch(() => null);
+  if (alreadyDeployed === null) {
+    return { ok: false, status: 502, code: "FACTORY_READ_FAILED", error: "Could not check deployment." };
+  }
 
   if (alreadyDeployed) {
     return {
@@ -769,11 +821,12 @@ export async function validateAndRelayDeployWallet(params: {
     settings: params.settings,
     to: params.trustedFactoryAddress,
     data: calldata,
+    deploymentWallet: predicted,
     gasLimit: 550_000n,
-    useSponsored0x53: Boolean(body.preferSponsored && params.settings.sponsorAddress)
+    useSponsored0x53: body.preferSponsored === true
   });
 
-  if (!sent.ok || !sent.txHash) {
+  if (!sent.txHash) {
     return {
       ok: false,
       status: 502,
@@ -785,7 +838,7 @@ export async function validateAndRelayDeployWallet(params: {
 
   return {
     ok: true,
-    status: 200,
+    status: sent.ok ? 200 : 202,
     txHash: sent.txHash,
     walletAddress: predicted,
     feePayerStatus: sent.feePayerStatus
@@ -917,6 +970,14 @@ export async function validateAndRelayOwnerOperation(params: {
     };
   }
 
+  if (params.settings.sponsorAddress === faucet) {
+    const implementation = await readContract<Address>(params.transport, params.trustedFactoryAddress,
+      LIGHTHOUSE_WALLET_FACTORY_ABI, "implementation");
+    const runtime = await getCode(params.transport, wallet);
+    if (runtime.toLowerCase() !== "0x" + buildEip1167InitCode(implementation).slice(22)) {
+      return { ok: false, status: 403, code: "UNTRUSTED_WALLET", error: "Wallet implementation mismatch." };
+    }
+  }
   const onChainNonce = await readContract<bigint>(
     params.transport,
     wallet,
@@ -984,10 +1045,10 @@ export async function validateAndRelayOwnerOperation(params: {
     to: wallet,
     data: calldata,
     gasLimit: 450_000n,
-    useSponsored0x53: Boolean(body.preferSponsored && params.settings.sponsorAddress)
+    useSponsored0x53: body.preferSponsored === true
   });
 
-  if (!sent.ok || !sent.txHash) {
+  if (!sent.txHash) {
     return {
       ok: false,
       status: 502,
@@ -999,7 +1060,7 @@ export async function validateAndRelayOwnerOperation(params: {
 
   return {
     ok: true,
-    status: 200,
+    status: sent.ok ? 200 : 202,
     txHash: sent.txHash,
     feePayerStatus: sent.feePayerStatus
   };

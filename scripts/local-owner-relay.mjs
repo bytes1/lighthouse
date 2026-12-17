@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createLocalSecp256k1Signer } from "../packages/sdk/dist/index.js";
+import { PHAROS_ATLANTIC, createLocalSecp256k1Signer } from "../packages/sdk/dist/index.js";
 
 const [flag, wallet, ...extra] = process.argv.slice(2);
 if (flag !== "--use-test-deployer" || !/^0x[0-9a-fA-F]{40}$/.test(wallet) || extra.length) {
-  throw new Error("Explicitly select --use-test-deployer and the deployed test wallet address.");
+  throw new Error("Explicitly select --use-test-deployer and the predicted or deployed test wallet address.");
 }
 const root = new URL("../", import.meta.url);
 const web = fileURLToPath(new URL("web/", root));
@@ -26,7 +26,7 @@ const env = {
   RELAYER_LOCAL_WALLET: wallet,
   RELAYER_MAX_GAS_LIMIT: "950000",
   RELAYER_MAX_REQUESTS_PER_MIN: "6",
-  RELAYER_SPONSOR_ADDRESS: ""
+  RELAYER_SPONSOR_ADDRESS: PHAROS_ATLANTIC.faucetSponsor
 };
 delete env.DEPLOYER_PRIVATE_KEY;
 const server = spawn(process.execPath, [

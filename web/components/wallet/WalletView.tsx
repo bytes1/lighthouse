@@ -36,7 +36,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
-import { feePayerStatusLabel } from "@/lib/lighthouse/activityStore";
+import { feePayerStatusLabel, type FeePayerStatus } from "@/lib/lighthouse/activityStore";
 import { formatTokenAmountFromBigInt, parseTokenAmountToBigInt } from "@/lib/lighthouse/amounts";
 import {
   authenticateBrowserPasskey,
@@ -99,7 +99,7 @@ export function WalletView() {
         status?: "PENDING" | "CONFIRMED" | "REVERTED";
         actualFeeWei?: string | null;
         blockNumber?: string | null;
-        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        feePayerStatus?: FeePayerStatus;
         explorerUrl?: string;
       };
       if (statusJson.status === "CONFIRMED" || statusJson.status === "REVERTED") {
@@ -125,13 +125,13 @@ export function WalletView() {
           rpIdHash: metadata.rpIdHash,
           allowedOrigin: metadata.allowedOrigin,
           userSalt: metadata.userSalt,
-          preferSponsored: Boolean(chainState?.relayer.sponsorshipEligible)
+          preferSponsored: Boolean(chainState?.relayer.faucetEnabled || chainState?.relayer.sponsorshipEligible)
         })
       });
       const json = (await res.json()) as {
         txHash?: Hex;
         walletAddress?: Address;
-        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        feePayerStatus?: FeePayerStatus;
         explorerUrl?: string;
         error?: string;
       };
@@ -151,7 +151,7 @@ export function WalletView() {
         decimals: 18,
         recipient: json.walletAddress ?? activeAddress ?? null,
         status: "PENDING" as const,
-        feePayerStatus: json.feePayerStatus ?? ("RELAYER_FUNDED" as const),
+        feePayerStatus: json.feePayerStatus ?? ("FEE_ATTRIBUTION_INCONCLUSIVE" as const),
         actualFeeWei: null,
         blockNumber: null,
         explorerUrl: json.explorerUrl ?? null,
@@ -161,7 +161,7 @@ export function WalletView() {
 
       setTxNotice({
         ok: true,
-        text: `Wallet deployment broadcast (${json.txHash}). Waiting for Pharos Atlantic confirmation...`
+        text: `Tracking wallet deployment (${json.txHash}). Waiting for Pharos Atlantic confirmation...`
       });
 
       const settled = await pollUntilSettled(json.txHash);
@@ -179,7 +179,7 @@ export function WalletView() {
           ok: settled.status === "CONFIRMED",
           text:
             settled.status === "CONFIRMED"
-              ? `Smart wallet deployed and verified on Pharos Atlantic (${json.txHash})!`
+              ? `Wallet deployed · ${feePayerStatusLabel(settled.feePayerStatus ?? "FEE_ATTRIBUTION_INCONCLUSIVE")} (${json.txHash})`
               : `Deployment transaction reverted (${json.txHash}).`
         });
       } else {
@@ -309,13 +309,13 @@ export function WalletView() {
             allowedRelayer: review.op.allowedRelayer
           },
           assertion: auth.assertion,
-          preferSponsored: Boolean(chainState?.relayer.sponsorshipEligible)
+          preferSponsored: Boolean(chainState?.relayer.faucetEnabled || chainState?.relayer.sponsorshipEligible)
         })
       });
 
       const json = (await res.json()) as {
         txHash?: Hex;
-        feePayerStatus?: "NATIVE_SPONSORSHIP_CONFIRMED" | "RELAYER_FUNDED" | "SPONSORSHIP_UNAVAILABLE" | "FEE_ATTRIBUTION_INCONCLUSIVE";
+        feePayerStatus?: FeePayerStatus;
         explorerUrl?: string;
         error?: string;
       };
@@ -325,7 +325,7 @@ export function WalletView() {
         return;
       }
 
-      recordActivity({
+      const transferRecord = {
         id: json.txHash,
         txHash: json.txHash,
         kind: review.assetSymbol === "PHRS" ? "NATIVE_TRANSFER" : "ERC20_TRANSFER",
@@ -336,17 +336,27 @@ export function WalletView() {
         decimals: review.decimals,
         recipient: review.recipient,
         status: "PENDING",
-        feePayerStatus: json.feePayerStatus ?? "RELAYER_FUNDED",
+        feePayerStatus: json.feePayerStatus ?? "FEE_ATTRIBUTION_INCONCLUSIVE",
         actualFeeWei: null,
         blockNumber: null,
         explorerUrl: json.explorerUrl ?? null,
         submittedAt: new Date().toISOString()
-      });
+      } as const;
+      recordActivity(transferRecord);
 
       setTxNotice({
         ok: true,
-        text: `Signed transfer relayed cleanly (${json.txHash}). Inspect live confirmation on Activity.`
+        text: `Tracking transfer (${json.txHash}). Inspect live confirmation on Activity.`
       });
+      const settled = await pollUntilSettled(json.txHash);
+      if (settled) {
+        const status = settled.status === "CONFIRMED" ? "CONFIRMED" : "REVERTED";
+        const feePayerStatus = settled.feePayerStatus ?? "FEE_ATTRIBUTION_INCONCLUSIVE";
+        recordActivity({ ...transferRecord, status, feePayerStatus, actualFeeWei: settled.actualFeeWei ?? null,
+          blockNumber: settled.blockNumber ?? null });
+        setTxNotice({ ok: status === "CONFIRMED",
+          text: `Transfer ${status.toLowerCase()} · ${feePayerStatusLabel(feePayerStatus)}` });
+      }
       await refreshChainState();
     } catch (err) {
       setTxNotice({ ok: false, text: formatWebAuthnError(err) });
@@ -391,20 +401,25 @@ export function WalletView() {
                   <Button
                     type="button"
                     size="sm"
-                    disabled={!metadata || !factoryConfigured || !relayerEnabled || !!chainState?.relayer.localWallet || deployed || busy}
+                    disabled={!metadata || !factoryConfigured || !relayerEnabled || (!!chainState?.relayer.localWallet && !chainState.relayer.faucetEnabled) || deployed || busy}
                     onClick={handleDeployWallet}
                   >
                     <Rocket className="h-3.5 w-3.5" />
-                    {deployed ? "Deployed" : busy ? "Deploying..." : "Deploy via Relayer"}
+                    {deployed ? "Deployed" : busy ? "Deploying..." : chainState?.relayer.faucetEnabled ? "Request sponsored deployment" : "Deploy via Relayer"}
                   </Button>
                 </div>
+                {!deployed && relayerEnabled && chainState?.relayer.faucetEnabled && (
+                  <p className="text-xs text-muted-foreground">
+                    FaucetSponsor checks deployment before submission. A late rejection may charge the relayer up to 0.0055 PROS.
+                  </p>
+                )}
                 {!deployed && (!metadata || !factoryConfigured || !relayerEnabled) && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-300">
                     {!metadata
                       ? "Register a passkey on / first to enable deployment."
                       : !factoryConfigured
                         ? "WalletFactory address missing (NEXT_PUBLIC_LIGHTHOUSE_WALLET_FACTORY)."
-                        : "Server relayer is disabled on this runtime."}
+                        : chainState?.relayer.localWallet ? "This relay is restricted to a different wallet." : "Server relayer is disabled on this runtime."}
                   </p>
                 )}
               </div>
@@ -492,7 +507,7 @@ export function WalletView() {
               <Fuel className="h-4 w-4 text-primary" />
             </div>
             <CardDescription>
-              Fee Payer Status:{" "}
+              Gas payment ·{" "}
               <span className="font-medium text-foreground">
                 {chainState?.relayer
                   ? feePayerStatusLabel(chainState.relayer.feePayerMode)
@@ -501,6 +516,13 @@ export function WalletView() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {chainState?.relayer.faucetEnabled && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed">
+                <strong>FaucetSponsor · shared allowance · {chainState.relayer.faucetAllowanceWei == null
+                  ? "Unavailable" : formatTokenAmountFromBigInt(BigInt(chainState.relayer.faucetAllowanceWei), 18, 7) + " PROS"}</strong>
+                <p>We check each request before sending. If the faucet declines the preview, the transaction stops.</p>
+              </div>
+            )}
             <form onSubmit={handleReviewTransaction} className="space-y-3.5 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -563,7 +585,9 @@ export function WalletView() {
                   <p>Kind: {review.op.kind === 0 ? "NATIVE_TRANSFER (0)" : "ERC20_TRANSFER (1)"}</p>
                   <p className="break-all">Target: {review.op.target}</p>
                   <p className="break-all">Recipient: {review.op.recipient}</p>
-                  {chainState?.relayer.localWallet && relayerEnabled && (
+                  {chainState?.relayer.faucetEnabled ? (
+                    <p>FaucetSponsor will be requested. A late rejection can charge the relayer up to 0.0045 PROS.</p>
+                  ) : chainState?.relayer.localWallet && relayerEnabled && (
                     <p>The local relayer pays up to 0.0045 test PHRS on approval.</p>
                   )}
                   <p className="break-all">

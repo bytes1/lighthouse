@@ -43,19 +43,20 @@ try {
         rpcReachable: true, factory: { configured: true, address: address("5"), implementationAddress: address("6") },
         wallet: { address: wallet, deployed: true, ownerVerifiedOnChain: true,
           predictedMatchesFactory: true, nonce: String(count) },
-        relayer: { enabled: true, configured: true, relayerAddress: address("7") }
+        relayer: { faucetEnabled: true, enabled: true, configured: true, relayerAddress: address("7") }
       });
       case "/api/relay/execute": {
-        const { gasKeyCalldata } = route.request().postDataJSON();
+        const { gasKeyCalldata, preferSponsored } = route.request().postDataJSON();
+        assert.equal(preferSponsored, true);
         const { functionName, args } = decodeFunctionData({ abi: LIGHTHOUSE_WALLET_ABI, data: gasKeyCalldata });
         assert.equal(functionName, count === 0 ? "authorizeGasKey" : "revokeGasKey");
         if (count === 0) policy = args[0];
         else assert.equal(args[0], grantId);
         assert.equal(args.at(-4), BigInt(count));
         count++;
-        return reply({ txHash: "0x" + String(count).repeat(64), grantId });
+        return reply({ feePayerStatus: "SPONSORSHIP_REQUESTED", txHash: "0x" + String(count).repeat(64), grantId });
       }
-      case "/api/relay/status": return reply({ status: pending ? "PENDING" : "CONFIRMED" });
+      case "/api/relay/status": return reply({ feePayerStatus: "NATIVE_SPONSORSHIP_CONFIRMED", status: pending ? "PENDING" : "CONFIRMED" });
       case "/api/gaskey": return reply({
         block: "10", timestamp: String(policy.validAfter),
         data: encodeFunctionResult({ abi: LIGHTHOUSE_GASKEY_REGISTRY_ABI, functionName: "getGrant",
@@ -79,7 +80,7 @@ try {
     ["Only permitted recipient", address("4")], ["Total token limit", "1000000"],
     ["Limit per call", "25"], ["Expires at (local time)", "2099-01-02T10:00"]
   ]) await page.getByLabel(field, { exact: true }).fill(value);
-  await page.getByText("Request gas sponsorship").click();
+  await page.getByText("Request sponsorship for future agent transactions").click();
   await page.getByLabel("Requested budget (PHRS)").fill("0.1");
   await page.getByLabel("Gas units per call").fill("300000");
   await page.getByLabel("Transaction quota").fill("3");
@@ -94,6 +95,7 @@ try {
   await click("Review revocation");
   await click("Revoke with passkey");
   await page.getByText("Revoked", { exact: true }).waitFor();
+  await page.getByText("Native sponsorship confirmed", { exact: true }).waitFor();
   assert.equal(count, 2);
   console.log("LOCAL PASS: virtual WebAuthn authorization and revocation, SIMULATED relay and registry");
 } finally {

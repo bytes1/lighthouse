@@ -278,3 +278,8 @@ The approval for nonces 16-18 is spent. Never replay. Use node --use-system-ca p
 
 ### FaucetSponsor wallet previews - 2026-12-17
 Run pnpm build:sdk then node --use-system-ca packages/sdk/scripts/faucet-wallet.mjs. Optional --save records a new block snapshot. Each preview is independent with the same sender nonce. Synthetic salt and dummy assertions test policy only. Check the exact signed operation, estimate gas and recheck allowance before any future approved broadcast. Local relay still disallows deployments and sponsored transactions. GasKey management does not request native relay sponsorship yet.
+
+### Owner FaucetSponsor integration - 2026-12-17
+Use the restricted launcher documented in web/README.md with the intended public wallet address. It pins FaucetSponsor for local owner operations, including deployment only when the factory prediction matches that address and localhost origin. Ordinary web preview has no signer by default. Never use the exposed test deployer on a public service. Agent gas sponsorship remains separate.
+- Fail closed on a denied faucet preview. Check the original hash after uncertain submission. A late policy change can charge the sender. The signer lock is process-local. Do not assume shared daily allowance covers every action.
+- No environment files changed. Require a separate live test approval with operation and maximum fee, and user passkey authorization where applicable.

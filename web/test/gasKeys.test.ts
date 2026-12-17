@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { decodeFunctionData, encodeFunctionResult, keccak256, type Hex, zeroAddress } from "viem";
+import { parseAbi, decodeFunctionData, encodeFunctionResult, keccak256, type Hex, zeroAddress } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import {
-  buildEip1167InitCode, createLocalSecp256k1Signer,
+  SPONSOR_REGISTRY_ABI, decodeSponsoredTransaction, PHAROS_ATLANTIC, buildEip1167InitCode, createLocalSecp256k1Signer,
   LIGHTHOUSE_GASKEY_REGISTRY_ABI, LIGHTHOUSE_WALLET_ABI, LIGHTHOUSE_WALLET_FACTORY_ABI,
   type JsonRpcTransport, SponsorApprovalStatus
 } from "@lighthouse/sdk";
@@ -66,15 +66,18 @@ describe("GasKey owner flow", () => {
     expect(() => transactionStatus(undefined)).toThrow();
   });
 
-  it("simulates both exact owner methods and refuses stale nonces, revoked grants and altered approvals", async () => {
+  it.each([false, true])("validates both exact owner methods (faucet %s)", async (sponsored) => {
     const signer = createLocalSecp256k1Signer(generatePrivateKey());
-    const settings = { ...readRelayerEnvSettings({ RELAYER_LOCAL_WALLET: wallet }), enabled: true, signer };
+    const settings = { ...readRelayerEnvSettings({ RELAYER_LOCAL_WALLET: wallet, RELAYER_SPONSOR_ADDRESS: sponsored ? PHAROS_ATLANTIC.faucetSponsor : "" }), enabled: true, signer };
     const common = { walletAddress: wallet, allowedRelayer: signer.address, deadline: 400n, opNonce: 0n } as const;
     const create: Approval = { ...common, kind: "authorize", createParams: policy };
     const revoke: Approval = { ...common, kind: "revoke", grantId, expectedAuthVersion: 1, opNonce: 1n };
     const assertion = { r: grantId, s: grantId, authenticatorData: "0x01", clientDataJSON: "{}" } as const;
     const body = (action: Approval) => ({ walletAddress: wallet, chainId: 688689, gasKeyCalldata: calldataFor(action, assertion) });
-    const abi = [...LIGHTHOUSE_WALLET_FACTORY_ABI, ...LIGHTHOUSE_WALLET_ABI] as const;
+    const abi = [...LIGHTHOUSE_WALLET_FACTORY_ABI, ...LIGHTHOUSE_WALLET_ABI, ...SPONSOR_REGISTRY_ABI,
+      ...parseAbi(["function maxGasPriceOf(address) view returns (uint256)",
+        "function allowanceOf(address) view returns (uint256,uint256)",
+        "function willPay((uint256,address,uint64,uint64,uint256,uint256,(address,uint256,bytes)[],bytes)) returns (bool)"])] as const;
     let nonce = 0n;
     let revoked = false;
     let broadcasts = 0;
@@ -88,13 +91,17 @@ describe("GasKey owner flow", () => {
         if (method === "eth_getBalance") return "0xde0b6b3a7640000" as T;
         if (method === "eth_gasPrice") return price as T;
         if (method === "eth_getTransactionCount") return (params[1] === "pending" ? pending : "0x0") as T;
+        if (method === "eth_estimateGas") return "0x186a0" as T;
         if (method === "eth_sendRawTransaction") {
+          if (sponsored) expect(decodeSponsoredTransaction(params[0] as Hex).payer).toBe(PHAROS_ATLANTIC.faucetSponsor);
           broadcasts++;
           return keccak256(params[0] as Hex) as T;
         }
         const { functionName } = decodeFunctionData({ abi, data: (params[0] as { data: Hex }).data });
         if (functionName === "revokeGasKey" && revoked) throw new Error("Already revoked");
         const results = {
+          cfg: wallet, paused: false, withdrawalOf: [0n, 0n] as const, lockedBalanceOf: 10n ** 20n,
+          maxGasPriceOf: 20000000000n, allowanceOf: [10n ** 16n, 1n] as const, willPay: true,
           implementation: wallet, gasKeyRegistry: ATLANTIC_CORE.gasKeyRegistry, nonce,
           getCreateGasKeyDigest: digestFor(create), getRevokeGasKeyDigest: digestFor(revoke),
           authorizeGasKey: grantId, revokeGasKey: undefined

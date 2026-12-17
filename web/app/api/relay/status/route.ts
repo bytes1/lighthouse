@@ -6,6 +6,7 @@ import {
 } from "@lighthouse/sdk";
 import { type Hex, isHex, size } from "viem";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { faucetPayment } from "@/lib/server/faucet";
 import type { FeePayerStatus } from "@/lib/lighthouse/activityStore";
 
 export const dynamic = "force-dynamic";
@@ -40,9 +41,8 @@ export async function GET(request: NextRequest) {
 
     const actualFeeWei = (receipt.gasUsed * receipt.effectiveGasPrice).toString();
     const is0x53 = rpcTx?.type?.toLowerCase() === "0x53" || receipt.type?.toLowerCase() === "0x53";
-    // Receipts on Pharos 0x53 omit a payer field; avoid claiming native sponsorship confirmation without settlement reconciliation.
     const feePayerStatus: FeePayerStatus = is0x53
-      ? "FEE_ATTRIBUTION_INCONCLUSIVE"
+      ? await faucetPayment(transport, rpcTx, receipt).catch(() => "FEE_ATTRIBUTION_INCONCLUSIVE" as const)
       : "RELAYER_FUNDED";
 
     return NextResponse.json({

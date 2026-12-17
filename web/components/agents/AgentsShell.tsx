@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { LIGHTHOUSE_WEB_CONFIG as config } from "@/config/lighthouse";
+import { feePayerStatusLabel, type FeePayerStatus } from "@/lib/lighthouse/activityStore";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
 import { authenticateBrowserPasskey } from "@/lib/lighthouse/webauthnClient";
@@ -20,6 +21,7 @@ import { Detail, GrantDetails, Policy, type Snapshot } from "./GrantDetails";
 import { GrantEditor } from "./GrantEditor";
 
 type Submission = {
+  feePayerStatus?: FeePayerStatus;
   hash: Hex; grantId: Hex; kind: GasKeyAction["kind"]; status: ReturnType<typeof transactionStatus>;
 };
 type Review = { action: GasKeyAction; approval: Approval | null; digest: Hex | null };
@@ -103,7 +105,7 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
         if (cancelled) return;
         const status = transactionStatus(json.status);
         if (status !== "PENDING") {
-          setSubmission({ ...tx, status });
+          setSubmission({ ...tx, status, feePayerStatus: json.feePayerStatus });
           void refreshChainState();
           if (status === "CONFIRMED") void inspect(tx.grantId);
           else setError("Transaction reverted. Refresh the grant and review the limits before trying again.");
@@ -149,13 +151,13 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
       const response = await fetch("/api/relay/execute", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chainId: config.network.chainId, walletAddress: wallet,
-          gasKeyCalldata: calldataFor(approval, assertion) })
+          preferSponsored: state.relayer.faucetEnabled, gasKeyCalldata: calldataFor(approval, assertion) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       if (!isGrantId(result.txHash) || !isGrantId(result.grantId)) throw new Error("Check the wallet nonce before retrying.");
       setQuery(result.grantId);
-      setSubmission({ hash: result.txHash, grantId: result.grantId, kind: approval.kind, status: "PENDING" });
+      setSubmission({ feePayerStatus: result.feePayerStatus, hash: result.txHash, grantId: result.grantId, kind: approval.kind, status: "PENDING" });
       if (result.uncertain) setError("Broadcast uncertain. Tracking the original hash without resubmitting.");
     } catch (err) {
       setError(message(err));
@@ -179,6 +181,7 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
       {submission && (
         <div role="status" className="rounded-xl border bg-card p-4 text-sm">
           {submission.kind === "authorize" ? "Authorization" : "Revocation"} · {submission.status}
+          {submission.feePayerStatus && <p>{feePayerStatusLabel(submission.feePayerStatus)}</p>}
           <a className="mt-1 block break-all font-mono text-xs text-primary hover:underline" target="_blank" rel="noreferrer"
             href={`${config.network.explorerUrl}/tx/${submission.hash}`}>{submission.hash}</a>
         </div>
@@ -235,8 +238,11 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
               )}
               {review.approval && review.digest && (
                 <>
-                  <Detail label="Fee payer · owner relayer" value={review.approval.allowedRelayer} />
-                  {state?.relayer.localWallet && (
+                  <Detail label="Owner relayer" value={review.approval.allowedRelayer} />
+                  {state?.relayer.faucetEnabled && (
+                    <Detail label="Gas for this action" value="FaucetSponsor requested. A late rejection may charge the relayer." />
+                  )}
+                  {(state?.relayer.localWallet || state?.relayer.faucetEnabled) && (
                     <Detail label="Maximum relayer fee" value={review.action.kind === "revoke" ? "0.0045 test PHRS" : "0.0095 test PHRS"} />
                   )}
                   <Detail label="Wallet nonce" value={String(review.approval.opNonce)} />

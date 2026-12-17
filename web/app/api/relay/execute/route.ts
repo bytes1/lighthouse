@@ -43,10 +43,10 @@ export async function POST(request: NextRequest) {
     try {
       const result = await relayGasKey(transport, settings, parsedBody);
       if (!result.txHash) {
-        return NextResponse.json({ error: "Relay rejected. Check relayer funds and transaction limits." }, { status: 502 });
+        return NextResponse.json({ error: result.error ?? "Relay rejected. Check sponsorship and transaction limits." }, { status: 502 });
       }
       return NextResponse.json({
-        txHash: result.txHash, grantId: result.grantId, uncertain: !result.ok
+        txHash: result.txHash, grantId: result.grantId, feePayerStatus: result.feePayerStatus, uncertain: !result.ok
       }, { status: result.ok ? 200 : 202 });
     } catch {
       return NextResponse.json({ error: "GasKey validation or simulation failed. Refresh the wallet and grant before reviewing again." }, { status: 400 });
@@ -69,7 +69,8 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     txHash: result.txHash,
+    uncertain: result.status === 202,
     feePayerStatus: result.feePayerStatus,
     explorerUrl: `${LIGHTHOUSE_WEB_CONFIG.network.explorerUrl}/tx/${result.txHash}`
-  });
+  }, { status: result.status });
 }

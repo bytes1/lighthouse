@@ -3,6 +3,9 @@ import type { Address, Hex } from "viem";
 export const ACTIVITY_STORAGE_KEY = "lighthouse.txActivity.v1";
 
 export type FeePayerStatus =
+  | "SPONSORSHIP_AVAILABLE"
+  | "SPONSORSHIP_REQUESTED"
+  | "SENDER_PAID"
   | "NATIVE_SPONSORSHIP_CONFIRMED"
   | "RELAYER_FUNDED"
   | "SPONSORSHIP_UNAVAILABLE"
@@ -32,6 +35,12 @@ export interface WalletActivityRecord {
 
 export function feePayerStatusLabel(status: FeePayerStatus): string {
   switch (status) {
+    case "SPONSORSHIP_AVAILABLE":
+      return "Sponsorship available for review";
+    case "SPONSORSHIP_REQUESTED":
+      return "Sponsorship requested";
+    case "SENDER_PAID":
+      return "Sender paid gas";
     case "NATIVE_SPONSORSHIP_CONFIRMED":
       return "Native sponsorship confirmed";
     case "RELAYER_FUNDED":
