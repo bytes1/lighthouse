@@ -143,3 +143,9 @@ See evidence/part06/faucet-wallet-34846408.json. Relayer allowance 0.0099 PROS. 
 
 ### Owner relay integration checks - 2026-12-17
 ATLANTIC CONFIRMED read-only. New server verifier matched the saved FaucetSponsor approval log, nonce and sender balance evidence for block 34844314. The first lookup used the DemoSwap constructor and was rejected during ABI decoding. Using the public factory creation call at 34785805 with a changed test salt, the new sponsored deployment preview passed at 330027 gas including headroom. No wallet deployment, relay signing, broadcast, or quota consumption in these checks.
+
+### Restricted FaucetSponsor runtime
+ATLANTIC CONFIRMED via read-only wallet API at block 34868063. Local relay on 127.0.0.1:3000 restricted to wallet ending C887, reported SPONSORSHIP_AVAILABLE with shared allowance 0.0099 PROS, nonce 0 and 1 mUSDC. No deployment, transfer or quota consumption. Individual sponsorship still requires preflight and receipt verification.
+
+### Local relay listener verification
+Both ::1 and 127.0.0.1 on port 3000 served by one process. Chrome connected via IPv6 and verified wallet owner, factory prediction and SPONSORSHIP_AVAILABLE with 0.0099 PROS shared allowance. Wallet nonce 0, 1 mUSDC. No transaction sent.

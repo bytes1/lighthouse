@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHttpJsonRpcTransport } from "@lighthouse/sdk";
+import { walletRpc } from "@/lib/server/walletRpc";
 import { getAddress, isAddress, isHex, size } from "viem";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const wallet = sp.get("wallet");
 
   const rpcUrl = LIGHTHOUSE_WEB_CONFIG.network.rpcUrl;
-  const transport = createHttpJsonRpcTransport(rpcUrl, { timeoutMs: 6000 });
+  const transport = walletRpc(rpcUrl, { timeoutMs: 6000 });
   const settings = readRelayerEnvSettings();
 
   try {

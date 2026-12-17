@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { walletRpc } from "@/lib/server/walletRpc";
 import {
-  createHttpJsonRpcTransport,
   getTransactionByHash,
   getTransactionReceipt
 } from "@lighthouse/sdk";
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Valid 32-byte txHash is required." }, { status: 400 });
   }
 
-  const transport = createHttpJsonRpcTransport(LIGHTHOUSE_WEB_CONFIG.network.rpcUrl, {
+  const transport = walletRpc(LIGHTHOUSE_WEB_CONFIG.network.rpcUrl, {
     timeoutMs: 6000
   });
 

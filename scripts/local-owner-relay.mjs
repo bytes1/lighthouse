@@ -29,7 +29,6 @@ const env = {
   RELAYER_SPONSOR_ADDRESS: PHAROS_ATLANTIC.faucetSponsor
 };
 delete env.DEPLOYER_PRIVATE_KEY;
-const server = spawn(process.execPath, [
-  "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3000"
-], { cwd: web, env, stdio: "inherit", windowsHide: true });
+const server = spawn(process.execPath, ["scripts/serve-local-relay.mjs"],
+  { cwd: web, env, stdio: "inherit", windowsHide: true });
 server.on("exit", code => { process.exitCode = code ?? 1; });

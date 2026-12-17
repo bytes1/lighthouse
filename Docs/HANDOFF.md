@@ -286,3 +286,9 @@ Use the restricted launcher documented in web/README.md with the intended public
 
 ### Frontend RPC status recovery
 AppShell now shares one network check with the dashboard. Navigation uses /api/network/status?view=connection. Dashboard uses view=dashboard with optional wallet, factory and registry reads. Retry after 5 seconds with increasing delay capped at 30 seconds, recheck on reconnect or visibility change. The existing localhost dev server had live read access at block 34867500 with the owner relayer and FaucetSponsor mode disabled. No configuration or chain changes.
+
+### Local sponsored runtime
+With explicit approval, switched the port 3000 development server to the production localhost launcher for the selected wallet ending C887. Open http://localhost:3000/wallet with the original passkey. Only a fresh reviewed passkey request can submit a transfer. Do not reuse previous assertions. Do not expose the test signer publicly.
+
+### Localhost relay routing
+Found simultaneous IPv6 development and IPv4 relay servers on port 3000. The development build also replaced production assets. The approved launcher now uses one production handler on both loopback addresses. Only run one frontend at a time. Stop the launcher before building or starting the read-only dev server. Continue using http://localhost:3000 for the passkey origin.

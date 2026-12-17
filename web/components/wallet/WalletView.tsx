@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Check,
-  CheckCircle2,
   Copy,
   Fingerprint,
   Fuel,
@@ -19,8 +18,6 @@ import {
   buildNativeTransferOperation,
   computeOwnerOperationDigest,
   type OwnerOperation,
-  type WebAuthnAssertion,
-  ZERO_ADDRESS
 } from "@lighthouse/sdk";
 import { ReceiveQrCode } from "@/components/wallet/ReceiveQrCode";
 import { Button } from "@/components/ui/button";
@@ -74,12 +71,26 @@ export function WalletView() {
   const [copied, setCopied] = useState(false);
 
   const [review, setReview] = useState<PreparedTxReview | null>(null);
-  const [signedAssertion, setSignedAssertion] = useState<WebAuthnAssertion | null>(null);
   const [txNotice, setTxNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const nativeBalanceRaw = chainState?.wallet.nativeBalanceWei ?? null;
   const erc20Info = chainState?.wallet.erc20;
+
+  const transferBlocker = loadingChainState ? "Checking wallet and relay…"
+    : !metadata ? "Sign in with your wallet passkey to send tokens."
+    : !chainState?.rpcReachable ? "Unable to verify the wallet on Atlantic."
+    : !deployed ? "Deploy your wallet before sending tokens."
+    : !activeAddress || chainState.wallet.address !== activeAddress || !chainState.wallet.ownerVerifiedOnChain ||
+      !chainState.wallet.predictedMatchesFactory || chainState.wallet.nonce == null
+      ? "Unable to verify your passkey and wallet. Refresh the wallet status."
+    : chainState.relayer.localWallet && chainState.relayer.localWallet !== activeAddress
+      ? "The relay is restricted to another wallet."
+    : !relayerEnabled || !chainState.relayer.relayerAddress
+      ? "This session is read-only. Start the wallet relay to send tokens."
+    : chainState.relayer.faucetEnabled && !chainState.relayer.sponsorshipEligible
+      ? "FaucetSponsor is unavailable. Check the shared allowance and refresh before sending."
+    : null;
 
   function handleCopy() {
     if (!activeAddress) return;
@@ -198,7 +209,7 @@ export function WalletView() {
   function handleReviewTransaction(e: React.FormEvent) {
     e.preventDefault();
     setTxNotice(null);
-    setSignedAssertion(null);
+    if (transferBlocker || !activeAddress || !chainState?.relayer.relayerAddress || chainState.wallet.nonce == null) return;
 
     if (!isAddress(recipientInput.trim(), { strict: false })) {
       setReview(null);
@@ -232,9 +243,9 @@ export function WalletView() {
       return;
     }
 
-    const nonce = chainState?.wallet.nonce ? BigInt(chainState.wallet.nonce) : 0n;
+    const nonce = BigInt(chainState.wallet.nonce);
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
-    const allowedRelayer = chainState?.relayer.relayerAddress ?? ZERO_ADDRESS;
+    const allowedRelayer = chainState.relayer.relayerAddress;
 
     const op =
       assetKind === "PHRS"
@@ -254,11 +265,9 @@ export function WalletView() {
             allowedRelayer
           });
 
-    // Compute exact EIP-712 digest using derived wallet address or a deterministic fallback note
-    const verifyingWallet = activeAddress ?? LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry;
     const operationDigest = computeOwnerOperationDigest(
       BigInt(LIGHTHOUSE_WEB_CONFIG.network.chainId),
-      verifyingWallet,
+      activeAddress,
       op
     );
 
@@ -273,7 +282,14 @@ export function WalletView() {
   }
 
   async function handleApproveAndRelay() {
-    if (!review || !metadata) return;
+    if (!review || !metadata || !activeAddress || transferBlocker || busy) return;
+    if (review.op.allowedRelayer !== chainState?.relayer.relayerAddress ||
+        review.op.nonce.toString() !== chainState.wallet.nonce ||
+        review.op.deadline <= BigInt(Math.floor(Date.now() / 1000))) {
+      setReview(null);
+      setTxNotice({ ok: false, text: "Wallet details changed or the review expired. Review the transfer again." });
+      return;
+    }
     setBusy(true);
     setTxNotice(null);
     try {
@@ -282,16 +298,7 @@ export function WalletView() {
         rpId: metadata.rpId,
         challengeBytes32: review.operationDigest
       });
-      setSignedAssertion(auth.assertion);
-
-      if (!deployed || !activeAddress || !relayerEnabled) {
-        setTxNotice({
-          ok: true,
-          text: "Operation-bound WebAuthn P-256 signature captured locally! Live Atlantic submission remains disabled until wallet deployment and relayer funding are active."
-        });
-        return;
-      }
-
+      setReview(null);
       const res = await fetch("/api/relay/execute", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -503,7 +510,7 @@ export function WalletView() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardTitle>Send Tokens (Owner Passkey EIP-712)</CardTitle>
+              <CardTitle>Send tokens</CardTitle>
               <Fuel className="h-4 w-4 text-primary" />
             </div>
             <CardDescription>
@@ -523,7 +530,17 @@ export function WalletView() {
                 <p>We check each request before sending. If the faucet declines the preview, the transaction stops.</p>
               </div>
             )}
-            <form onSubmit={handleReviewTransaction} className="space-y-3.5 text-xs">
+            {transferBlocker && (
+              <div role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-xs leading-relaxed">
+                <p>{transferBlocker}</p>
+                {!loadingChainState && (metadata ? (
+                  <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void refreshChainState()}>
+                    Refresh status
+                  </Button>
+                ) : <Link className="text-primary underline" href="/">Sign in</Link>)}
+              </div>
+            )}
+            <form onChange={() => { setReview(null); setTxNotice(null); }} onSubmit={handleReviewTransaction} className="space-y-3.5 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label htmlFor="send-asset" className="font-medium text-foreground">
@@ -569,69 +586,36 @@ export function WalletView() {
                 />
               </div>
 
-              <Button type="submit" variant="default" size="sm" className="w-full">
+              <Button type="submit" disabled={!!transferBlocker || busy} variant="default" size="sm" className="w-full">
                 <ArrowUpRight className="h-3.5 w-3.5" />
-                Review Transaction & Compute EIP-712 Digest
+                Review transfer
               </Button>
             </form>
 
-            {review && (
+            {review && !transferBlocker && (
               <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">EIP-712 Authorization Review</span>
+                  <span className="font-semibold text-foreground">Confirm transfer</span>
                   <ShieldCheck className="h-4 w-4 text-primary" />
                 </div>
-                <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
-                  <p>Kind: {review.op.kind === 0 ? "NATIVE_TRANSFER (0)" : "ERC20_TRANSFER (1)"}</p>
-                  <p className="break-all">Target: {review.op.target}</p>
-                  <p className="break-all">Recipient: {review.op.recipient}</p>
+                <div className="space-y-2">
+                  <p className="text-lg font-semibold">{formatTokenAmountFromBigInt(review.amountRaw, review.decimals, review.decimals)} {review.assetSymbol}</p>
+                  <p className="break-all font-mono">To {review.recipient}</p>
                   {chainState?.relayer.faucetEnabled ? (
-                    <p>FaucetSponsor will be requested. A late rejection can charge the relayer up to 0.0045 PROS.</p>
-                  ) : chainState?.relayer.localWallet && relayerEnabled && (
-                    <p>The local relayer pays up to 0.0045 test PHRS on approval.</p>
-                  )}
-                  <p className="break-all">
-                    Amount Raw: {review.amountRaw.toString()} ({formatTokenAmountFromBigInt(review.amountRaw, review.decimals)} {review.assetSymbol})
-                  </p>
-                  <p>Nonce: {review.op.nonce.toString()} | Deadline: {review.op.deadline.toString()}</p>
-                  <p className="break-all text-foreground">Digest: {review.operationDigest}</p>
+                    <p>We’ll request FaucetSponsor coverage. A late rejection may cost the relayer up to 0.0045 PROS.</p>
+                  ) : <p>{feePayerStatusLabel(chainState?.relayer.feePayerMode ?? "SPONSORSHIP_UNAVAILABLE")}</p>}
+                  <details className="break-all text-muted-foreground">
+                    <summary className="cursor-pointer">Technical details</summary>
+                    <p>Target: {review.op.target}</p>
+                    <p>Nonce: {review.op.nonce.toString()} · Deadline: {review.op.deadline.toString()}</p>
+                    <p>EIP-712 digest: {review.operationDigest}</p>
+                  </details>
                 </div>
-
-                {!metadata ? (
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-rose-500">Register a passkey on `/` before signing.</span>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href="/">Create Passkey</Link>
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="pill"
-                    size="sm"
-                    disabled={busy}
-                    onClick={handleApproveAndRelay}
-                    className="w-full"
-                  >
-                    <Fingerprint className="h-4 w-4" />
-                    {busy
-                      ? "Waiting for Passkey Approval..."
-                      : deployed && relayerEnabled
-                        ? "Approve with Passkey & Relay"
-                        : "Approve with Passkey (Local Signature Check)"}
-                  </Button>
-                )}
-
-                {signedAssertion && (
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
-                    <div className="mb-1 flex items-center gap-1.5 font-sans font-semibold">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Operation-Bound WebAuthn P-256 Signature Captured
-                    </div>
-                    <p className="break-all">r: {signedAssertion.r}</p>
-                    <p className="break-all">s: {signedAssertion.s}</p>
-                  </div>
-                )}
+                <Button type="button" variant="pill" size="sm" disabled={busy}
+                  onClick={handleApproveAndRelay} className="w-full">
+                  <Fingerprint className="h-4 w-4" />
+                  {busy ? "Waiting for passkey…" : "Approve and send with passkey"}
+                </Button>
               </div>
             )}
 
@@ -651,8 +635,7 @@ export function WalletView() {
             <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/35 p-3 text-[11px] text-muted-foreground">
               <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
               <span>
-                Relayer cannot become wallet owner or tamper with signed EIP-712 fields. Every
-                transfer demands a fresh operation-bound passkey challenge.
+                Your passkey approves only the transfer you review. The relayer cannot change the recipient or amount.
               </span>
             </div>
           </CardContent>

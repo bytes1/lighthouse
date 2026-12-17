@@ -44,7 +44,7 @@ Server-only environment variables (never expose in `NEXT_PUBLIC_*` or client cod
 
 ### Existing wallet on localhost
 
-The isolated test launcher uses the existing exposed Atlantic deployer. Only run it on this trusted test machine. Stop the existing preview first. From the repository root after installing dependencies, run:
+The isolated test launcher uses the existing exposed Atlantic deployer. Only run it on this trusted test machine. Stop the existing preview first. The launcher serves the frontend and relay together on both localhost loopback addresses. Do not start a second dev server or rebuild while it runs because both use `.next`. From the repository root after installing dependencies, run:
 
 ```powershell
 pnpm build:sdk

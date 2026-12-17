@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHttpJsonRpcTransport } from "@lighthouse/sdk";
+import { walletRpc } from "@/lib/server/walletRpc";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import {
   checkRelayerSecurityGates,
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload", code: "INVALID_JSON" }, { status: 400 });
   }
 
-  const transport = createHttpJsonRpcTransport(LIGHTHOUSE_WEB_CONFIG.network.rpcUrl, {
+  const transport = walletRpc(LIGHTHOUSE_WEB_CONFIG.network.rpcUrl, {
     timeoutMs: 10_000
   });
   const result = await validateAndRelayDeployWallet({

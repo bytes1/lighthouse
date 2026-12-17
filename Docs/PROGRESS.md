@@ -309,3 +309,9 @@ ATLANTIC CONFIRMED read-only policy checks at 34846379 and 34846408. Initial RPC
 
 ### Frontend RPC status recovery
 LOCAL PASS for pnpm test:web (36/36), pnpm --dir web exec tsc --noEmit --incremental false and isolated Chrome dashboard check. Simulated first status failure followed by automatic recovery to live Atlantic block 34867474. Network status tests cover lightweight navigation, optional RPC throttling and wrong chain.
+
+### Local transfer readiness
+LOCAL PASS for pnpm test:web (36/36), pnpm build:web and a mobile Chrome check with simulated status and a virtual credential. The browser test guard initially blocked GET requests. After correcting it, the test verified disabled read-only reviews, sponsored review and clearing after amount edits, with zero POSTs. WalletView no longer captures or displays local-only transfer signatures.
+
+### Dual-loopback relay recovery
+LOCAL PASS for 38 web tests, nonincremental TypeScript check and production build. Added bounded retry for transient read failures after an intermittent unavailable preview in Chrome. Test confirms no automatic resubmission. Browser check used only GET requests.
