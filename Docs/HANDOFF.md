@@ -292,3 +292,6 @@ With explicit approval, switched the port 3000 development server to the product
 
 ### Localhost relay routing
 Found simultaneous IPv6 development and IPv4 relay servers on port 3000. The development build also replaced production assets. The approved launcher now uses one production handler on both loopback addresses. Only run one frontend at a time. Stop the launcher before building or starting the read-only dev server. Continue using http://localhost:3000 for the passkey origin.
+
+### Integrated development startup
+pnpm dev:web now loads the relay enable flag and local test relay key from root .env through scripts/local-owner-relay.mjs. Only the previously authorized localhost wallet ending C887 is allowed in this mode. Keep the exposed test signer local. Use pnpm --dir web run dev:readonly for an explicit read-only preview. This supersedes earlier instructions requiring the separate production launcher for sponsorship.

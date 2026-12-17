@@ -26,6 +26,8 @@ Lighthouse Passkey Smart Wallet frontend (**Parts 07–10**) built with Next.js 
 - `/settings` — Theme Switcher, Passkey Session Lock/Unlock, Metadata Export/Import, Forget Wallet & Disclosed MVP Limits
 
 ## Scripts & Environment
+With the root `.env` set to `RELAYER_ENABLED=true` and the approved Atlantic test signer in `RELAYER_PRIVATE_KEY`, `pnpm dev:web` starts the development frontend and FaucetSponsor relay together on localhost. This test setup accepts only wallet `0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887`. The launcher exits on a missing or mismatched signer when enabled. If disabled, development starts read-only. Use `pnpm --dir web run dev:readonly` to force read-only mode without changing the file. Restart after changing environment settings.
+
 Run from repository root:
 ```powershell
 pnpm dev:web
@@ -42,7 +44,7 @@ Server-only environment variables (never expose in `NEXT_PUBLIC_*` or client cod
 - `RELAYER_AUTH_TOKEN=` (optional shared `x-relayer-token` header)
 - `RELAYER_SPONSOR_ADDRESS=` (optional native `0x53` sponsor target)
 
-### Existing wallet on localhost
+### Optional production build on localhost
 
 The isolated test launcher uses the existing exposed Atlantic deployer. Only run it on this trusted test machine. Stop the existing preview first. The launcher serves the frontend and relay together on both localhost loopback addresses. Do not start a second dev server or rebuild while it runs because both use `.next`. From the repository root after installing dependencies, run:
 

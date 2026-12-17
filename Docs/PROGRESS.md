@@ -315,3 +315,6 @@ LOCAL PASS for pnpm test:web (36/36), pnpm build:web and a mobile Chrome check w
 
 ### Dual-loopback relay recovery
 LOCAL PASS for 38 web tests, nonincremental TypeScript check and production build. Added bounded retry for transient read failures after an intermittent unavailable preview in Chrome. Test confirms no automatic resubmission. Browser check used only GET requests.
+
+### Integrated localhost development relay
+LOCAL PASS for pnpm test:web (38/38) and pnpm dev:web startup. Isolated mobile Chrome with public wallet metadata and a dummy credential reached the MockUSDC transfer review with zero read-only warnings. Browser writes blocked. Live signing and submission NOT RUN.

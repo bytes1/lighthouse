@@ -149,3 +149,6 @@ ATLANTIC CONFIRMED via read-only wallet API at block 34868063. Local relay on 12
 
 ### Local relay listener verification
 Both ::1 and 127.0.0.1 on port 3000 served by one process. Chrome connected via IPv6 and verified wallet owner, factory prediction and SPONSORSHIP_AVAILABLE with 0.0099 PROS shared allowance. Wallet nonce 0, 1 mUSDC. No transaction sent.
+
+### Sponsored development server check
+ATLANTIC CONFIRMED read-only through localhost on port 3000. Owner verified, wallet nonce 1, balance 700000 mUSDC base units, shared faucet allowance 0.00920123 PROS. No new transaction or deployment.
