@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useShellNetwork } from "@/hooks/useNetworkStatus";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
 import { feePayerStatusLabel } from "@/lib/lighthouse/activityStore";
@@ -49,12 +49,12 @@ export function DashboardView() {
     usePasskeyWallet();
 
   const activeAddress = metadata ? metadata.walletAddress : watchedAddress;
-  const { data: network, loading: netLoading, refresh: refreshNet } = useNetworkStatus(activeAddress);
+  const { data: network, loading: netLoading, refresh: refreshNet, error: networkError } = useShellNetwork();
   const [copied, setCopied] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
 
   const loading = netLoading || loadingChainState;
-  const nativeBalance = chainState?.wallet.nativeBalanceWei ?? network?.watchedWallet.nativeBalanceWei;
+  const nativeBalance = chainState?.wallet.nativeBalanceWei ?? network?.watchedWallet?.nativeBalanceWei;
 
   function handleCopy() {
     if (!activeAddress) return;
@@ -125,7 +125,7 @@ export function DashboardView() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {activeAddress
-                  ? chainState?.wallet.deployed || network?.watchedWallet.deployed
+                  ? chainState?.wallet.deployed || network?.watchedWallet?.deployed
                     ? "Smart contract deployed on Pharos Atlantic."
                     : metadata ? "Your passkey is saved. Finish setup in Wallet before sending funds." : "Watching this public address."
                   : metadata
@@ -350,9 +350,11 @@ export function DashboardView() {
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>Network Connection</CardTitle>
-              <StatusBadge
-                status={network?.rpcReachable ? "ATLANTIC CONFIRMED — read-only" : "BLOCKED"}
-              />
+              {network?.rpcReachable ? <StatusBadge status="ATLANTIC CONFIRMED — read-only" /> : (
+                <span role="status" className="text-xs text-muted-foreground">
+                  {networkError ? "RPC unavailable · Retrying…" : "Checking RPC…"}
+                </span>
+              )}
             </div>
             <CardDescription>{LIGHTHOUSE_WEB_CONFIG.network.rpcUrl}</CardDescription>
           </CardHeader>
@@ -375,9 +377,9 @@ export function DashboardView() {
             <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
               <span className="text-muted-foreground">SponsorRegistry</span>
               <span className="font-mono font-medium text-foreground">
-                {network?.sponsorRegistry.paused === false
+                {network?.sponsorRegistry?.paused === false
                   ? "Unpaused"
-                  : network?.sponsorRegistry.paused === true
+                  : network?.sponsorRegistry?.paused === true
                     ? "Paused"
                     : "Unknown"}
               </span>

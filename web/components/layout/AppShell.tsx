@@ -20,7 +20,7 @@ import { LighthouseLogo } from "@/components/brand/LighthouseLogo";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { NetworkContext, useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
 import { cn, shortenAddress } from "@/lib/utils";
@@ -145,7 +145,7 @@ function SidebarContent({
                   rpcReachable ? "beacon-dot bg-emerald-500" : "bg-amber-500"
                 )}
               />
-              {rpcReachable ? "688689" : "Offline"}
+              {rpcReachable === undefined ? "Checking…" : rpcReachable ? "688689" : "Retrying…"}
             </span>
           </div>
           <p className="mt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -168,10 +168,12 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const { watchedAddress } = useWatchedWallet();
-  const { metadata } = usePasskeyWallet();
+  const { watchedAddress, hydrated: watchedReady } = useWatchedWallet();
+  const { metadata, hydrated } = usePasskeyWallet({ localOnly: true });
   const activeAddress = metadata?.walletAddress ?? watchedAddress;
-  const { data: network } = useNetworkStatus(activeAddress);
+  const status = useNetworkStatus(hydrated && watchedReady, pathname === "/dashboard", activeAddress);
+  const network = status.data;
+  const reachable = network?.rpcReachable ?? (status.error ? false : undefined);
 
   return (
     <div className="min-h-screen bg-background text-foreground lighthouse-beacon-surface">
@@ -181,7 +183,7 @@ export function AppShell({
           <div className="sticky top-0 h-screen">
             <SidebarContent
               pathname={pathname}
-              rpcReachable={network?.rpcReachable}
+              rpcReachable={reachable}
               blockNumber={network?.blockNumber}
             />
           </div>
@@ -222,7 +224,7 @@ export function AppShell({
                       <SidebarContent
                         pathname={pathname}
                         onNavigate={() => setMobileOpen(false)}
-                        rpcReachable={network?.rpcReachable}
+                        rpcReachable={reachable}
                         blockNumber={network?.blockNumber}
                       />
                     </DialogPrimitive.Content>
@@ -261,7 +263,7 @@ export function AppShell({
 
                 <Badge variant="outline" className="hidden gap-1.5 md:inline-flex">
                   <Radio className="h-3 w-3 text-primary" aria-hidden="true" />
-                  <span>{network?.rpcReachable ? "Atlantic Read-Only" : "Checking RPC"}</span>
+                  <span>{reachable === undefined ? "Checking RPC" : reachable ? "Atlantic Read-Only" : "Retrying RPC"}</span>
                 </Badge>
 
                 <ThemeSwitcher />
@@ -270,7 +272,7 @@ export function AppShell({
           </header>
 
           {/* Route Workspace */}
-          <main key={pathname} className="page-entrance flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+          <main key={pathname} className="page-entrance flex-1 px-4 py-6 sm:px-6 lg:px-8"><NetworkContext.Provider value={status}>{children}</NetworkContext.Provider></main>
         </div>
       </div>
 

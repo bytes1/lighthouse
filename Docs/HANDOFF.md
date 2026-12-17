@@ -283,3 +283,6 @@ Run pnpm build:sdk then node --use-system-ca packages/sdk/scripts/faucet-wallet.
 Use the restricted launcher documented in web/README.md with the intended public wallet address. It pins FaucetSponsor for local owner operations, including deployment only when the factory prediction matches that address and localhost origin. Ordinary web preview has no signer by default. Never use the exposed test deployer on a public service. Agent gas sponsorship remains separate.
 - Fail closed on a denied faucet preview. Check the original hash after uncertain submission. A late policy change can charge the sender. The signer lock is process-local. Do not assume shared daily allowance covers every action.
 - No environment files changed. Require a separate live test approval with operation and maximum fee, and user passkey authorization where applicable.
+
+### Frontend RPC status recovery
+AppShell now shares one network check with the dashboard. Navigation uses /api/network/status?view=connection. Dashboard uses view=dashboard with optional wallet, factory and registry reads. Retry after 5 seconds with increasing delay capped at 30 seconds, recheck on reconnect or visibility change. The existing localhost dev server had live read access at block 34867500 with the owner relayer and FaucetSponsor mode disabled. No configuration or chain changes.

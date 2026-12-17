@@ -1,5 +1,8 @@
+import { decodeFunctionResult, encodeFunctionData } from "viem";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  SPONSOR_REGISTRY_ABI,
+  callReadOnly,
   createHttpJsonRpcTransport,
   getBalance,
   getCode,
@@ -33,16 +36,38 @@ export async function GET(request: NextRequest) {
   const registryAddr = LIGHTHOUSE_WEB_CONFIG.protocol.sponsorRegistry;
 
   try {
-    const [chainId, blockHex, registryCode] = await Promise.all([
+    const [chainId, blockHex] = await Promise.all([
       getRpcChainId(transport),
-      transport.request<`0x${string}`>("eth_blockNumber"),
-      getCode(transport, registryAddr)
+      transport.request<`0x${string}`>("eth_blockNumber")
     ]);
 
     if (Number(chainId) !== LIGHTHOUSE_WEB_CONFIG.network.chainId) {
       throw new Error("RPC returned a different chain than Pharos Atlantic");
     }
-    const registryDeployed = registryCode !== "0x" && registryCode.length > 2;
+    const blockNumber = BigInt(blockHex).toString();
+    // The navigation badge needs only chain identity and a current block.
+    // Dashboard details are optional and must never decide RPC reachability.
+    const view = request.nextUrl.searchParams.get("view");
+    if (view === "connection" || view === "dashboard") {
+      const connection = { rpcReachable: true, chainId: Number(chainId), blockNumber };
+      if (view === "connection") return NextResponse.json(connection);
+      const factory = LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory;
+      const optional = createHttpJsonRpcTransport(rpcUrl, { timeoutMs: 2500 });
+      const pausedCall = { abi: SPONSOR_REGISTRY_ABI, functionName: "paused" } as const;
+      const [paused, walletFactory, balance, deployed] = await Promise.all([
+        callReadOnly(optional, registryAddr, encodeFunctionData(pausedCall), undefined, blockHex)
+          .then(data => decodeFunctionResult({ ...pausedCall, data })).catch(() => null),
+        factory ? getCode(optional, factory, blockHex).then(code => code.length > 2).catch(() => null) : null,
+        watchedAddress ? getBalance(optional, watchedAddress, blockHex).catch(() => null) : null,
+        watchedAddress ? getCode(optional, watchedAddress, blockHex).then(code => code.length > 2).catch(() => null) : null
+      ]);
+      return NextResponse.json({
+        ...connection, sponsorRegistry: { paused }, contractCode: { walletFactory },
+        watchedWallet: { nativeBalanceWei: balance?.toString() ?? null, deployed }
+      });
+    }
+    const registryCode = await getCode(transport, registryAddr).catch(() => null);
+    const registryDeployed = !!registryCode && registryCode.length > 2;
     let paused: boolean | null = null;
     let cfgAddress: string | null = null;
 
@@ -106,11 +131,11 @@ export async function GET(request: NextRequest) {
     let walletDeployed: boolean | null = null;
     if (watchedAddress) {
       const [bal, code] = await Promise.all([
-        getBalance(transport, watchedAddress, "latest"),
-        getCode(transport, watchedAddress)
+        getBalance(transport, watchedAddress, "latest").catch(() => null),
+        getCode(transport, watchedAddress).catch(() => null)
       ]);
-      nativeBalanceWei = bal.toString();
-      walletDeployed = code !== "0x" && code.length > 2;
+      nativeBalanceWei = bal?.toString() ?? null;
+      walletDeployed = code === null ? null : code.length > 2;
     }
 
     const payload: NetworkStatusPayload = {
@@ -119,7 +144,7 @@ export async function GET(request: NextRequest) {
       rpcUrl,
       chainId: Number(chainId),
       expectedChainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
-      blockNumber: BigInt(blockHex).toString(),
+      blockNumber,
       sponsorRegistry: {
         address: registryAddr,
         deployed: registryDeployed,
