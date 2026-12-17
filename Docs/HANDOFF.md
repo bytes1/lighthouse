@@ -275,3 +275,6 @@ The organizer's reply supplied by the user permits independent FaucetSponsor and
 
 ### Part 06 independent evidence complete - 2026-12-17
 The approval for nonces 16-18 is spent. Never replay. Use node --use-system-ca packages/sdk/scripts/step2-receipt.mjs --inspect with each nonce after pnpm build:sdk. See SUBMISSION_PROOF.md and evidence/part06/step2-* for the alternative path. Original assigned manifest remains separate. Earlier submission draft predates this evidence. No public submission made.
+
+### FaucetSponsor wallet previews - 2026-12-17
+Run pnpm build:sdk then node --use-system-ca packages/sdk/scripts/faucet-wallet.mjs. Optional --save records a new block snapshot. Each preview is independent with the same sender nonce. Synthetic salt and dummy assertions test policy only. Check the exact signed operation, estimate gas and recheck allowance before any future approved broadcast. Local relay still disallows deployments and sponsored transactions. GasKey management does not request native relay sponsorship yet.

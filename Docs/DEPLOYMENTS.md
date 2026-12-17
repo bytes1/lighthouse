@@ -137,3 +137,6 @@ No deployment changes. ATLANTIC CONFIRMED for ReferenceApp.run(1), chain 688689,
 - FaucetSponsor block 34844314 status 1 hash 0x0b91eb9afe97c68bf62adf90235e47a2bc99fc35275031276ca2980120e11b04
 - TargetedSponsor block 34844356 status 1 hash 0xfa63a5422c2d4bd992db9a2be48c5428d26e16885b10a85ebc2ffecc24de7395
 - ChallengeSponsor block 34844403 status 0 hash 0x7403d95d9454d1f3d6bd85a7bf2141c739112649d8fcda602c7913c50de52e10. Sender paid 28612000000000 wei.
+
+### FaucetSponsor wallet reads - 2026-12-17
+See evidence/part06/faucet-wallet-34846408.json. Relayer allowance 0.0099 PROS. Four individual policy approvals at both fee caps. Maximum aggregate fees 0.024 PROS at 10 gwei and 0.0096 at 4 gwei. Actual quota debit and lower-cap admission unproven. No deployment, configuration change, signing, broadcast or quota use.

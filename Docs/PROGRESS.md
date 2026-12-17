@@ -299,3 +299,6 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 
 ### Part 06 independent live evidence - 2026-12-17
 ATLANTIC CONFIRMED for the organizer alternative. Nonces 16 and 17 succeeded and 18 produced the expected sender-paid rejection. Re-read all three receipts and adjacent state with --inspect. LOCAL PASS for pnpm build:sdk, pnpm test:sdk (41/41) and node --check. First preflight stopped before signing, then a fresh check succeeded. One broadcast per nonce. Original assigned suite NOT RUN.
+
+### FaucetSponsor wallet eligibility - 2026-12-17
+ATLANTIC CONFIRMED read-only policy checks at 34846379 and 34846408. Initial RPC rate limit resolved with paced requests. Four positive individual willPay calls at 10 gwei and four at 4 gwei. Signed wallet execution and transaction admission NOT RUN.
