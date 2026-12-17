@@ -10,6 +10,7 @@
     "agent": "pnpm --filter @lighthouse/agent run agent",
     "verify:network": "node scripts/verify-network.mjs",
     "verify:boundaries": "node scripts/verify-boundaries.mjs",
+    "verify:step2": "pnpm build:sdk && node packages/sdk/scripts/step2.mjs",
     "harness:webauthn": "node scripts/webauthn-harness/server.mjs",
     "build:sdk": "pnpm --filter @lighthouse/sdk build",
     "test:sdk": "pnpm --filter @lighthouse/sdk test",

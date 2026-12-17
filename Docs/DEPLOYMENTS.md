@@ -128,3 +128,6 @@ ATLANTIC CONFIRMED [1 mUSDC transfer](https://atlantic.pharosscan.xyz/tx/0xfa245
 
 ### Owner relay readiness — 2026-12-16
 ATLANTIC CONFIRMED read-only wallet API snapshot at block 34786387. The local owner relayer uses the existing test deployer ending 4E27 with 1.93154759 PHRS observed. Restricted to the deployed wallet ending C887. RELAYER_FUNDED mode. No sponsorship, new deployment, outgoing owner transaction or assigned quota consumption.
+
+### Independent Step 2 observations - 2026-12-17
+ATLANTIC CONFIRMED via eth_call only. See evidence/part06/step2-preview-34843461.json. At block 34843461 the test deployer had no grant and zero ChallengeSponsor budget. ReferenceApp.run(1) returned 1. FaucetSponsor and TargetedSponsor returned true, ChallengeSponsor returned false with checkPayment decision 9. LighthouseSponsor rejected the ReferenceApp calldata length, a no-code target and an empty call list. Factory.isDeployed checks code length only, explaining the initial expectation mismatch preserved at block 34843369. No deployment, transaction, assigned quota or pool use.

@@ -292,3 +292,7 @@ LOCAL PASS — pnpm --dir web build, typecheck and test (10/10). Headless Chrome
 ### Part 08 onboarding refinement
 - LOCAL PASS for pnpm test:web (23 tests), TypeScript, pnpm build:web and pnpm --dir web run test:e2e with virtual WebAuthn. Registration, reopening, unlock, import, invalid input, theme persistence and responsive layouts passed with no browser errors. A visible artwork edge found on small screens was fixed and rechecked.
 - pnpm --dir web exec node scripts/e2e-gaskey.mjs passed with simulated relay and registry. Physical biometrics and live writes NOT RUN. No quota use or new chain deployment.
+
+### Part 06 independent Step 2 preflight - 2026-12-17
+- LOCAL PASS with pnpm build:sdk, pnpm test:sdk (41/41) and WSL ~/.foundry/bin/forge test --offline --hardfork osaka (52/52). The legacy /home/Gijo path was unavailable. Corrected checksum-sensitive test fixtures and the expected ReferenceApp rejection after the first preview.
+- ATLANTIC CONFIRMED read-only with pnpm verify:step2 --save at 34843461. All three sponsor previews and three Lighthouse policy checks matched. Live receipt collection NOT RUN. Original assigned cases unchanged.
