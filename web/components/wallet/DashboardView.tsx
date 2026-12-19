@@ -5,18 +5,7 @@ import Link from "next/link";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Bot,
-  Check,
-  Copy,
-  ExternalLink,
-  Fuel,
-  Lock,
-  Radio,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Unlock,
-  Wallet
+  Check, Copy, CircleDollarSign, History, RefreshCw, Waves, ShieldCheck
 } from "lucide-react";
 import { ReceiveQrCode } from "@/components/wallet/ReceiveQrCode";
 import { Button } from "@/components/ui/button";
@@ -34,18 +23,18 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
-import { ContractCodeBadge, StatusBadge } from "@/components/ui/status-badge";
-import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { BeaconScene } from "@/components/brand/BeaconScene";
 import { useShellNetwork } from "@/hooks/useNetworkStatus";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
+import { activityTitle } from "@/lib/lighthouse/activityStore";
+import { useWalletActivity } from "@/hooks/useWalletActivity";
 import { useWatchedWallet } from "@/hooks/useWatchedWallet";
-import { feePayerStatusLabel } from "@/lib/lighthouse/activityStore";
 import { formatTokenAmountFromBigInt } from "@/lib/lighthouse/amounts";
 import { shortenAddress } from "@/lib/utils";
 
 export function DashboardView() {
   const { watchedAddress } = useWatchedWallet();
-  const { metadata, unlocked, activity, chainState, loadingChainState, refreshChainState } =
+  const { metadata, hydrated, activity, chainState, loadingChainState, refreshChainState } =
     usePasskeyWallet();
 
   const activeAddress = metadata ? metadata.walletAddress : watchedAddress;
@@ -54,378 +43,126 @@ export function DashboardView() {
   const [receiveOpen, setReceiveOpen] = useState(false);
 
   const loading = netLoading || loadingChainState;
-  const nativeBalance = chainState?.wallet.nativeBalanceWei ?? network?.watchedWallet?.nativeBalanceWei;
+  const nativeBalance = metadata ? chainState?.wallet.nativeBalanceWei : network?.watchedWallet?.nativeBalanceWei;
 
-  function handleCopy() {
+  async function handleCopy() {
     if (!activeAddress) return;
-    navigator.clipboard?.writeText(activeAddress).catch(() => {});
+    try { await navigator.clipboard.writeText(activeAddress); } catch { setReceiveOpen(true); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
 
+  const token = chainState?.wallet.erc20;
+  const needsSetup = metadata && (!activeAddress || (chainState?.rpcReachable && !chainState.wallet.deployed));
+  const history = useWalletActivity(activeAddress, activity);
+  const recent = history.activity.slice(0, 3);
+  const showToken = token?.configured && token.balanceRaw && BigInt(token.balanceRaw) > 0n && nativeBalance === "0";
+  const amount = (raw: string | null | undefined, decimals: number) =>
+    raw == null ? (loading ? "…" : "—") : formatTokenAmountFromBigInt(raw, decimals, decimals);
+
   return (
-    <div className="grid gap-6 xl:grid-cols-12">
-      <div className="space-y-6 xl:col-span-8">
-        {/* Portfolio & Passkey Smart Account Hero */}
-        <Card className="lighthouse-hero-card border-border/85">
-          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider">
-                  {metadata ? metadata.label : "Smart Account Overview"}
-                </CardDescription>
-                {metadata && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground backdrop-blur-sm">
-                    {unlocked ? (
-                      <>
-                        <Unlock className="h-3 w-3 text-emerald-500" />
-                        Unlocked
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="h-3 w-3 text-amber-500" />
-                        Locked
-                      </>
-                    )}
-                  </span>
-                )}
-                {activeAddress ? (
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/75 px-2.5 py-0.5 font-mono text-[11px] text-foreground backdrop-blur-sm transition-colors hover:border-primary/50"
-                  >
-                    <span>{shortenAddress(activeAddress)}</span>
-                    {copied ? (
-                      <Check className="h-3 w-3 text-emerald-500" />
-                    ) : (
-                      <Copy className="h-3 w-3 text-muted-foreground" />
-                    )}
-                  </button>
-                ) : metadata ? (
-                  <span className="text-xs text-muted-foreground">{loading ? "Checking address…" : "Address unavailable"}</span>
-                ) : (
-                  <StatusBadge status="NOT RUN" />
-                )}
-              </div>
-
-              <div className="flex items-baseline gap-2.5 pt-1">
-                <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl lg:text-[2.6rem]">
-                  {activeAddress
-                    ? loading
-                      ? "Loading..."
-                      : formatTokenAmountFromBigInt(nativeBalance, 18, 4)
-                    : metadata
-                      ? loading ? "Setting up…" : "Waiting for network"
-                      : "No Wallet Connected"}
-                </span>
-                {activeAddress && (
-                  <span className="text-sm font-semibold tracking-wide text-primary">PHRS</span>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {activeAddress
-                  ? chainState?.wallet.deployed || network?.watchedWallet?.deployed
-                    ? "Smart contract deployed on Pharos Atlantic."
-                    : metadata ? "Your passkey is saved. Finish setup in Wallet before sending funds." : "Watching this public address."
-                  : metadata
-                    ? "Your passkey is saved. We’ll show your address once the network confirms it."
-                    : "Create a browser passkey or watch a public address to inspect balances."}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="pill" size="sm">
-                <Link href="/wallet">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                  Send
-                </Link>
+    <div className="space-y-5">
+      <section className="relative isolate flex min-h-64 items-center overflow-hidden rounded-3xl bg-gradient-to-r from-[#091b36] via-[#103457] to-[#12637d] p-5 text-white shadow-lg sm:p-9">
+        <BeaconScene compact />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091b36] via-[#091b36]/40 to-transparent" />
+        <div className="relative max-w-full space-y-5">
+          <div className="flex items-center gap-2 text-sm font-medium text-cyan-100">
+            <span className="h-2 w-2 rounded-full bg-cyan-300" /> Atlantic testnet
+          </div>
+          {!hydrated || (metadata && !chainState && loadingChainState) ? (
+            <p role="status" className="text-xl font-medium">Checking your wallet…</p>
+          ) : !activeAddress || needsSetup ? (
+            <>
+              <h2 className="max-w-[65%] text-3xl font-semibold tracking-tight">{needsSetup ? "Finish setting up your wallet" : "Welcome to Lighthouse"}</h2>
+              <Button asChild size="lg" className="bg-white bg-none text-slate-950">
+                <Link href={metadata ? "/wallet" : "/"}>{needsSetup ? "Continue setup" : "Get started"} <ArrowUpRight size={17} /></Link>
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-full"
-                onClick={() => setReceiveOpen(true)}
-              >
-                <ArrowDownLeft className="h-3.5 w-3.5" />
-                Receive
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Refresh Atlantic status"
-                onClick={() => {
-                  refreshNet();
-                  refreshChainState();
-                }}
-              >
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
-          </CardHeader>
-
-          <CardContent className="pt-0">
-            <div className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-3">
-              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Passkey Credential</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                  </span>
+            </>
+          ) : (
+            <>
+              <div>
+                <p className="text-sm text-slate-200">{metadata ? "Available balance" : "Watched balance"}</p>
+                <div className="my-1 flex flex-wrap items-baseline gap-2 font-semibold">
+                  <span className="break-all text-4xl tracking-tight tabular-nums sm:text-5xl">{showToken ? amount(token.balanceRaw, token.decimals) : amount(nativeBalance, 18)}</span>
+                  <span className="text-base text-cyan-100">{showToken ? token.symbol : "PHRS"}</span>
                 </div>
-                <p className="mt-2 text-lg font-semibold text-foreground">
-                  {metadata ? "ES256 Ready" : "Not Registered"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {metadata ? metadata.rpId : "Register on onboarding screen"}
-                </p>
+                <button onClick={handleCopy} className="flex items-center gap-2 py-2 text-sm text-slate-200 hover:text-white" aria-label="Copy wallet address">
+                  {copied ? <>Address copied <Check size={14} /></> : <>{shortenAddress(activeAddress)} <Copy size={14} /></>}
+                </button>
               </div>
-
-              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Agent GasKeys</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                    <Bot className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                <p className="mt-2 text-lg font-semibold tabular-nums text-foreground">
-                  <Link href="/agents" className="text-primary hover:underline">Manage keys</Link>
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Check usage or revoke access
-                </p>
+              <div className="flex gap-2">
+                <Button asChild size="lg" className="bg-white bg-none px-4 text-slate-950 sm:px-6">
+                  <Link href={metadata ? "/wallet#send" : "/"}><ArrowUpRight size={17} />{metadata ? "Send" : "Sign in"}</Link>
+                </Button>
+                <Button size="lg" className="border border-white/30 bg-slate-900/60 bg-none px-4 text-white sm:px-6" onClick={() => setReceiveOpen(true)}>
+                  <ArrowDownLeft size={17} />Receive
+                </Button>
               </div>
-
-              <div className="lighthouse-interactive-row rounded-xl border border-border/75 bg-background/65 p-3.5 backdrop-blur-sm">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Relayer & Gas Fee Payer</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                    <Fuel className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                <p className="mt-2 text-sm font-semibold text-foreground">
-                  {chainState?.relayer
-                    ? feePayerStatusLabel(chainState.relayer.feePayerMode)
-                    : "Sponsorship unavailable"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {chainState?.relayer.enabled ? "Relayer active" : "Public relayer disabled by default"}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Assets */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
+            </>
+          )}
+        </div>
+      </section>
+      {activeAddress && !needsSetup && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle>Assets</CardTitle>
-              <CardDescription>
-                Exact bigint balances on Pharos Atlantic (no fabricated USD valuations)
-              </CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/wallet">Wallet Operations</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-primary/25 to-sky-500/15 text-xs font-bold text-primary">
-                  PHRS
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Pharos Native Token</p>
-                  <p className="text-xs text-muted-foreground">18 decimals · Canonical RPC</p>
-                </div>
+              <Button variant="ghost" size="icon" aria-label="Refresh balances" disabled={loading} onClick={() => { void refreshNet(); void refreshChainState(); void history.sync(); }}>
+                <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              </Button>
+            </CardHeader>
+            <CardContent className="divide-y divide-border text-sm">
+              <div className="flex items-center gap-3 py-4">
+                <Waves className="size-10 shrink-0 rounded-full bg-cyan-500/15 p-2.5 text-cyan-600 dark:text-cyan-300" />
+                <div className="flex-1 font-medium">PHRS<p className="text-xs font-normal text-muted-foreground">Pharos</p></div>
+                <strong className="break-all tabular-nums">{amount(nativeBalance, 18)}</strong>
               </div>
-              <div className="text-right font-mono text-sm tabular-nums">
-                <p className="font-semibold text-foreground">
-                  {activeAddress ? `${formatTokenAmountFromBigInt(nativeBalance, 18, 4)} PHRS` : "—"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {activeAddress ? "Read-only RPC" : "No wallet address"}
-                </p>
-              </div>
-            </div>
-
-            <div className="lighthouse-interactive-row flex items-center justify-between gap-3 rounded-xl border border-border/75 bg-muted/20 px-4 py-3">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-gradient-to-br from-muted to-muted/40 text-xs font-bold text-muted-foreground">
-                  USDC
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    {chainState?.wallet.erc20.symbol ?? "MockUSDC"} (ERC-20)
-                  </p>
-                  <p className="break-all font-mono text-[11px] text-muted-foreground">
-                    {LIGHTHOUSE_WEB_CONFIG.deployments.mockUsdc ?? "Contract not deployed"}
-                  </p>
-                </div>
-              </div>
-              {chainState?.wallet.erc20.configured ? (
-                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground">
-                  {formatTokenAmountFromBigInt(
-                    chainState.wallet.erc20.balanceRaw,
-                    chainState.wallet.erc20.decimals,
-                    2
-                  )}{" "}
-                  {chainState.wallet.erc20.symbol}
+              {token?.configured && <div className="flex items-center gap-3 py-4">
+                <CircleDollarSign className="size-10 shrink-0 rounded-full bg-blue-500/15 p-2.5 text-blue-600 dark:text-blue-300" />
+                <div className="flex-1 font-medium">{token.symbol}<p className="text-xs font-normal text-muted-foreground">Test USDC</p></div>
+                <strong className="break-all tabular-nums">{amount(token.balanceRaw, token.decimals)}</strong>
+              </div>}
+              {(networkError || chainState?.rpcReachable === false) && <p role="status" className="pt-3">Connection interrupted. Refresh to check balances.</p>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle>Recent activity</CardTitle>
+              <Link href="/activity" className="py-2 text-sm text-primary hover:underline">View all</Link>
+            </CardHeader>
+            <CardContent>
+              {!recent.length && <div className="space-y-2 py-5 text-center">
+                <History className="mx-auto text-muted-foreground" />
+                <p className="text-sm font-medium">{history.loading ? "Checking Atlantic…" : history.error ? "Sync unavailable" : "No activity yet"}</p>
+                <CardDescription>{history.error || "Wallet transfers and GasKey activity will appear here."}</CardDescription>
+              </div>}
+              {recent.map(item => <Link href="/activity" key={item.id} className="flex items-center justify-between gap-2 border-b border-border py-3 text-sm last:border-0 hover:text-primary">
+                <span>{activityTitle(item.kind)}
+                  {item.tokenSymbol && item.kind !== "DEPLOY_WALLET" && (
+                    <span className="block text-xs text-muted-foreground">
+                      {formatTokenAmountFromBigInt(item.amountRaw, item.decimals, item.decimals)} {item.tokenSymbol}
+                    </span>
+                  )}
                 </span>
-              ) : (
-                <StatusBadge status="BLOCKED" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Recent Lighthouse Activity */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Recent Lighthouse Activity</CardTitle>
-              <CardDescription>
-                Transactions submitted from this wallet session (local log + RPC status)
-              </CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/activity">Full Activity</Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {activity.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-8 text-center">
-                <Wallet className="h-8 w-8 text-muted-foreground/60" />
-                <p className="mt-2.5 text-sm font-medium text-foreground">
-                  No Lighthouse transactions submitted yet
-                </p>
-                <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                  Assigned A/B/C quotas remain untouched. Local contract/SDK proofs can be audited
-                  in the Security Lab.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {activity.slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {item.kind} · {formatTokenAmountFromBigInt(item.amountRaw, item.decimals)}{" "}
-                        {item.tokenSymbol}
-                      </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {feePayerStatusLabel(item.feePayerStatus)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px]">{item.status}</span>
-                      {item.explorerUrl && (
-                        <a
-                          href={item.explorerUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Right Rail */}
-      <div className="space-y-6 xl:col-span-4">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Network Connection</CardTitle>
-              {network?.rpcReachable ? <StatusBadge status="ATLANTIC CONFIRMED — read-only" /> : (
-                <span role="status" className="text-xs text-muted-foreground">
-                  {networkError ? "RPC unavailable · Retrying…" : "Checking RPC…"}
-                </span>
-              )}
-            </div>
-            <CardDescription>{LIGHTHOUSE_WEB_CONFIG.network.rpcUrl}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5 text-xs">
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <Radio className="h-3.5 w-3.5 text-primary" />
-                Chain ID
-              </span>
-              <span className="font-mono font-medium text-foreground">
-                {network?.chainId ?? LIGHTHOUSE_WEB_CONFIG.network.chainId}
-              </span>
-            </div>
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Latest Block</span>
-              <span className="font-mono font-medium tabular-nums text-foreground">
-                {network?.blockNumber ?? "Unavailable"}
-              </span>
-            </div>
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 px-3.5 py-2.5">
-              <span className="text-muted-foreground">SponsorRegistry</span>
-              <span className="font-mono font-medium text-foreground">
-                {network?.sponsorRegistry?.paused === false
-                  ? "Unpaused"
-                  : network?.sponsorRegistry?.paused === true
-                    ? "Paused"
-                    : "Unknown"}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Deployment & Relayer Status</CardTitle>
-            <CardDescription>Live capability checks before owner transfers</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5 text-xs">
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
-              <span className="text-muted-foreground">P-256 Precompile (0x100)</span>
-              <StatusBadge status="ATLANTIC CONFIRMED — read-only" />
-            </div>
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Wallet Factory</span>
-              <ContractCodeBadge found={network?.contractCode?.walletFactory} />
-            </div>
-            <div className="lighthouse-interactive-row flex items-center justify-between rounded-xl border border-border/75 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Relayer Endpoint</span>
-              <StatusBadge status={chainState?.relayer.enabled ? "READY" : "BLOCKED"} />
-            </div>
-
-            <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-[11px] text-amber-800 dark:text-amber-200">
-              <div className="flex items-start gap-2">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Testnet MVP only: passkey recovery and owner key rotation are not yet supported.
-                  Back up your device passkey via platform sync.
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                <span className="text-xs capitalize text-muted-foreground">{item.status.toLowerCase()}</span>
+              </Link>)}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+      {metadata && <Link href="/settings" className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 p-5 text-sm hover:border-primary/50">
+        <ShieldCheck className="shrink-0 text-primary" />
+        <div className="flex-1 font-medium">Protect your wallet<p className="mt-1 font-normal text-muted-foreground">Keep your passkey synced. A wallet backup alone can’t restore access.</p></div>
+        <ArrowUpRight size={18} />
+      </Link>}
 
       {/* Receive QR Dialog */}
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Receive Assets on Pharos Atlantic</DialogTitle>
+            <DialogTitle>Receive tokens</DialogTitle>
             <DialogDescription>
-              Send PHRS or supported ERC-20 tokens only on Pharos Atlantic Testnet (688689).
+              Share this address or QR code. Only send test tokens on Pharos Atlantic.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center space-y-4 py-2">
@@ -434,8 +171,8 @@ export function DashboardView() {
               {activeAddress ?? "WALLET NOT DEPLOYED"}
             </div>
             {activeAddress && (
-              <Button type="button" size="sm" variant="outline" onClick={handleCopy}>
-                {copied ? "Copied Address" : "Copy Wallet Address"}
+              <Button type="button" size="lg" variant="outline" onClick={handleCopy}>
+                {copied ? "Address copied" : "Copy address"}
               </Button>
             )}
           </div>

@@ -157,3 +157,23 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.85); }
 }
+
+/* Keep forms readable without triggering automatic zoom on phones. */
+@media (max-width: 640px) {
+  main input:not([type="checkbox"]):not([type="radio"]),
+  main select, main textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  main summary { padding-block: 0.5rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main details[open] > :not(summary) {
+    animation: reveal-detail 180ms ease-out;
+  }
+  @keyframes reveal-detail {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

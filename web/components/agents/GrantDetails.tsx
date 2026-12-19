@@ -1,5 +1,6 @@
 import { type GasKeyCreateParams, type GasKeyGrantView, OP_ERC20_TRANSFER, OP_APPROVED_SWAP, ZERO_ADDRESS } from "@lighthouse/sdk";
-import { formatEther } from "viem";
+import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
+import { formatEther, formatUnits } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { grantStatus } from "@/lib/lighthouse/gasKeys";
 
@@ -16,7 +17,7 @@ function date(seconds: bigint) {
   return seconds <= 8640000000000n ? new Date(Number(seconds) * 1000).toISOString() : `${seconds} Unix seconds`;
 }
 
-export function Policy({ policy: p }: { policy: GasKeyCreateParams }) {
+export function Policy({ policy: p, tokenDecimals }: { policy: GasKeyCreateParams; tokenDecimals?: number }) {
   return (
     <div>
       <Detail label="Agent" value={p.agent} />
@@ -27,6 +28,9 @@ export function Policy({ policy: p }: { policy: GasKeyCreateParams }) {
           <Detail label="Swap through" value={p.allowedAdapter} />
           <Detail label="Output to wallet" value={p.allowedOutputToken} />
         </>
+      )}
+      {tokenDecimals != null && LIGHTHOUSE_WEB_CONFIG.deployments.mockUsdc?.toLowerCase() === p.allowedToken.toLowerCase() && (
+        <Detail label="Test USDC · total / per call" value={formatUnits(p.maxAssetSpend, tokenDecimals) + " / " + formatUnits(p.maxSpendPerTx, tokenDecimals)} />
       )}
       <Detail label="Total / per call · base units" value={`${p.maxAssetSpend} / ${p.maxSpendPerTx}`} />
       <Detail label="Starts" value={date(p.validAfter)} />

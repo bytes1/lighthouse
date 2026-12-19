@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Activity, ExternalLink, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Activity, ExternalLink, RefreshCw, Wallet, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,10 +11,12 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useWatchedWallet } from "@/hooks/useWatchedWallet";
+import { useWalletActivity } from "@/hooks/useWalletActivity";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
 import {
+  activityTitle,
   clearActivityRecords,
   feePayerStatusLabel,
   type FeePayerStatus,
@@ -24,15 +26,20 @@ import { formatTokenAmountFromBigInt } from "@/lib/lighthouse/amounts";
 import { shortenAddress } from "@/lib/utils";
 
 const CATEGORIES = [
-  { id: "all", label: "All Activity" },
-  { id: "owner", label: "Owner Passkey" },
-  { id: "deploy", label: "Wallet Deploy" },
+  { id: "all", label: "All" },
+  { id: "owner", label: "Transfers" },
+  { id: "agents", label: "Agents" },
+  { id: "deploy", label: "Activation" },
   { id: "pending", label: "Pending" },
-  { id: "rejected", label: "Reverted / Failed" }
+  { id: "rejected", label: "Failed" }
 ] as const;
 
 export function ActivityView() {
-  const { activity, recordActivity, refreshChainState } = usePasskeyWallet();
+  const { metadata, activity: local, recordActivity } = usePasskeyWallet({ localOnly: true });
+  const { watchedAddress } = useWatchedWallet();
+  const { activity, loading, error, before, sync, cacheKey } = useWalletActivity(
+    metadata?.walletAddress ?? watchedAddress, local
+  );
   const [tab, setTab] = useState<string>("all");
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
 
@@ -67,8 +74,9 @@ export function ActivityView() {
   function filterItems(catId: string): WalletActivityRecord[] {
     if (catId === "all") return activity;
     if (catId === "owner") {
-      return activity.filter((a) => a.kind === "NATIVE_TRANSFER" || a.kind === "ERC20_TRANSFER");
+      return activity.filter((a) => a.kind === "NATIVE_TRANSFER" || a.kind === "ERC20_TRANSFER" || a.kind === "AGENT_TRANSFER");
     }
+    if (catId === "agents") return activity.filter(a => a.grantId);
     if (catId === "deploy") {
       return activity.filter((a) => a.kind === "DEPLOY_WALLET");
     }
@@ -82,34 +90,37 @@ export function ActivityView() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
         <div>
-          <CardTitle>Transaction & Sponsorship Activity</CardTitle>
+          <CardTitle>Transaction history</CardTitle>
           <CardDescription>
-            Tracks Lighthouse-submitted hashes via browser storage + live RPC receipts (not a
-            full-chain historical indexer)
+            Saved wallet transactions and recent GasKey activity on Atlantic.
           </CardDescription>
         </div>
         <div className="flex items-center gap-2">
-          {activity.length > 0 && (
+          <Button size="sm" variant="outline" disabled={loading} onClick={() => void sync()}>
+            <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
+            {loading ? "Syncing…" : "Refresh"}
+          </Button>
+          {(local.length > 0 || activity.length > 0) && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => {
+                if (!window.confirm("Clear saved wallet transactions for all wallets and this wallet’s cached agent activity? Recent on-chain events will sync again.")) return;
                 clearActivityRecords();
-                refreshChainState();
+                window.localStorage.removeItem(cacheKey);
                 window.location.reload();
               }}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Clear Local Log
+              Clear saved
             </Button>
           )}
-          <StatusBadge
-            status={activity.length > 0 ? "ATLANTIC CONFIRMED — read-only" : "NOT RUN"}
-          />
+
         </div>
       </CardHeader>
       <CardContent>
+        {error && <p role="status" className="mb-3 text-sm text-muted-foreground">{error}</p>}
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="flex h-auto flex-wrap justify-start gap-1">
             {CATEGORIES.map((c) => (
@@ -127,17 +138,15 @@ export function ActivityView() {
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-12 text-center">
                     <Activity className="h-9 w-9 text-muted-foreground/60" />
                     <p className="mt-3 text-sm font-medium text-foreground">
-                      No {c.id === "all" ? "" : `${c.label.toLowerCase()} `}transactions submitted
-                      from this wallet
+                      {loading ? "Checking Atlantic…" : c.id === "all" ? "No transactions yet" : "No matching transactions"}
                     </p>
                     <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                      Submitted passkey deployments and owner transfers appear here with receipt
-                      status, actual fee, fee payer attribution, and Atlantic explorer links.
+                      Check transfers, permissions and fees for this wallet.
                     </p>
                     <Button asChild variant="outline" size="sm" className="mt-4">
-                      <Link href="/security-lab">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        View Local & Read-Only Proofs
+                      <Link href="/wallet">
+                        <Wallet className="h-3.5 w-3.5" />
+                        Open wallet
                       </Link>
                     </Button>
                   </div>
@@ -150,7 +159,7 @@ export function ActivityView() {
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-foreground">{item.kind}</span>
+                            <span className="font-semibold text-foreground">{activityTitle(item.kind)}</span>
                             <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px]">
                               {item.status}
                             </span>
@@ -158,21 +167,24 @@ export function ActivityView() {
                               {feePayerStatusLabel(item.feePayerStatus)}
                             </span>
                           </div>
-                          <p className="font-mono text-muted-foreground">
-                            Amount: {formatTokenAmountFromBigInt(item.amountRaw, item.decimals)}{" "}
-                            {item.tokenSymbol}
-                            {item.recipient ? ` -> ${shortenAddress(item.recipient)}` : ""}
-                          </p>
+                          {item.tokenSymbol && item.kind !== "DEPLOY_WALLET" && (
+                            <p className="text-sm font-medium">
+                              {formatTokenAmountFromBigInt(item.amountRaw, item.decimals, item.decimals)} {item.tokenSymbol}
+                              {item.recipient && <span title={item.recipient}> → {shortenAddress(item.recipient)}</span>}
+                            </p>
+                          )}
+                          {item.agent && <p title={item.agent}>Agent {shortenAddress(item.agent)}</p>}
+                          <p className="text-muted-foreground">{new Date(item.submittedAt).toLocaleString()}</p>
                           <p className="font-mono text-[11px] text-muted-foreground">
                             Hash: {item.txHash ? shortenAddress(item.txHash, 8) : "None"}
                             {item.actualFeeWei
-                              ? ` · Fee: ${formatTokenAmountFromBigInt(item.actualFeeWei, 18, 6)} PHRS`
+                              ? ` · Fee: ${formatTokenAmountFromBigInt(item.actualFeeWei, 18, 18)} PHRS`
                               : ""}
                           </p>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {item.txHash && (
+                          {item.txHash && !item.grantId && (
                             <Button
                               type="button"
                               variant="outline"
@@ -203,6 +215,11 @@ export function ActivityView() {
             );
           })}
         </Tabs>
+        {before > 0 && (
+          <Button variant="ghost" className="mt-3 w-full" disabled={loading} onClick={() => void sync(before)}>
+            Load older agent activity
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

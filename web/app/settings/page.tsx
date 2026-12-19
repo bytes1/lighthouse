@@ -5,7 +5,6 @@ export default function SettingsPage() {
   return (
     <AppShell
       title="Settings"
-      subtitle="Theme preferences, watched public account, and centralized chain configuration"
     >
       <SettingsView />
     </AppShell>

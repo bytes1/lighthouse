@@ -4,10 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   Copy,
-  Database,
   Download,
   KeyRound,
   Lock,
@@ -115,22 +113,19 @@ export function SettingsView() {
       return;
     }
     setImportInput("");
-    setPasskeyNotice({ ok: true, msg: "Wallet metadata imported into localStorage." });
+    setPasskeyNotice({ ok: true, msg: "Wallet file restored in this browser." });
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="mx-auto max-w-2xl space-y-6">
       {/* Left: Appearance, Passkey Session & Metadata Backup */}
-      <div className="space-y-6 lg:col-span-6">
+      <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>Appearance & Theme Preference</CardTitle>
-            <CardDescription>
-              Persistent across reloads via browser storage (`lighthouse-theme`)
-            </CardDescription>
+            <CardTitle>Appearance</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">Active Color Theme</span>
+            <span className="text-xs text-muted-foreground">Theme</span>
             <ThemeSwitcher />
           </CardContent>
         </Card>
@@ -138,9 +133,9 @@ export function SettingsView() {
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Passkey Session, Backup & Recovery</CardTitle>
+              <CardTitle>Passkey and backup</CardTitle>
               <CardDescription>
-                Non-secret passkey metadata export/import & UI session lock
+                Save a copy of your wallet file before switching devices.
               </CardDescription>
             </div>
             {metadata && (
@@ -180,7 +175,7 @@ export function SettingsView() {
                   {unlocked ? (
                     <Button type="button" variant="outline" size="sm" onClick={lockSession}>
                       <Lock className="h-3.5 w-3.5" />
-                      Lock Wallet UI
+                      Lock wallet
                     </Button>
                   ) : (
                     <Button type="button" variant="default" size="sm" onClick={handleUnlockWithPasskey}>
@@ -190,7 +185,7 @@ export function SettingsView() {
                   )}
                   <Button type="button" variant="outline" size="sm" onClick={handleExportMetadata}>
                     <Download className="h-3.5 w-3.5" />
-                    Export Metadata JSON
+                    Download wallet file
                   </Button>
                   <Button
                     type="button"
@@ -204,14 +199,14 @@ export function SettingsView() {
                     }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Forget Local Wallet
+                    Remove from browser
                   </Button>
                 </div>
 
                 {exportedPreview && (
                   <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">Exported Non-Secret Metadata</span>
+                      <span className="font-semibold text-foreground">Wallet file</span>
                       <Button
                         type="button"
                         variant="ghost"
@@ -232,28 +227,31 @@ export function SettingsView() {
               <div className="rounded-xl border border-dashed border-border p-4 text-center">
                 <p className="text-foreground">No passkey wallet registered in this browser.</p>
                 <Button asChild size="sm" variant="outline" className="mt-3">
-                  <Link href="/">Register Passkey on Onboarding</Link>
+                  <Link href="/">Set up wallet</Link>
                 </Button>
               </div>
             )}
 
+            <details>
+              <summary className="cursor-pointer py-2 text-sm font-medium">Restore from a wallet file</summary>
             <form onSubmit={handleImportMetadata} className="space-y-2 border-t border-border/70 pt-3">
               <label htmlFor="settings-import-meta" className="block font-medium text-foreground">
-                Import Public Wallet Metadata JSON
+                Paste the contents of your wallet file
               </label>
               <textarea
                 id="settings-import-meta"
                 rows={2}
                 value={importInput}
                 onChange={(e) => setImportInput(e.target.value)}
-                placeholder='{"schema":"lighthouse.passkey-wallet-metadata.v1",...}'
+                placeholder="Wallet file contents (JSON)"
                 className="w-full rounded-xl border border-input bg-background/80 p-2 font-mono text-[11px]"
               />
               <Button type="submit" variant="secondary" size="sm">
                 <Upload className="h-3.5 w-3.5" />
-                Import Metadata
+                Restore wallet
               </Button>
             </form>
+            </details>
 
             {passkeyNotice && (
               <p
@@ -271,9 +269,7 @@ export function SettingsView() {
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Exporting wallet metadata preserves public key coordinates and salt ONLY — it does
-                  NOT back up your hardware/platform passkey private key. Full passkey recovery and
-                  owner key rotation are not yet supported in this MVP.
+                  Your file doesn’t include your passkey. Keep the passkey synced. If you lose it, Lighthouse can’t restore access or replace it.
                 </span>
               </div>
             </div>
@@ -283,7 +279,7 @@ export function SettingsView() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Watched Public Address (Read-Only Fallback)</CardTitle>
+              <CardTitle>Watch another wallet</CardTitle>
               <KeyRound className="h-4 w-4 text-primary" />
             </div>
           </CardHeader>
@@ -330,7 +326,8 @@ export function SettingsView() {
       </div>
 
       {/* Right: Centralized Config, Relayer & Capabilities */}
-      <div className="space-y-6 lg:col-span-6">
+      <details className="space-y-4">
+        <summary className="cursor-pointer rounded-xl border bg-card p-4 text-sm font-medium">Advanced network and device settings</summary>
         <Card>
           <CardHeader className="p-0">
             <button
@@ -429,27 +426,7 @@ export function SettingsView() {
             </div>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-primary" />
-              <CardTitle>Database-Free MVP Architecture</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs text-muted-foreground">
-            <p className="flex items-center gap-2 text-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              Zero NeonDB / Prisma / Drizzle dependencies
-            </p>
-            <p>
-              Every on-chain owner transfer requires a fresh operation-bound EIP-712 passkey
-              signature verified by WebAuthnVerifier (`0x100`). UI lock/unlock never authorizes
-              blockchain transactions.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      </details>
     </div>
   );
 }

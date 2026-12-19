@@ -4,8 +4,7 @@ import { DashboardView } from "@/components/wallet/DashboardView";
 export default function DashboardPage() {
   return (
     <AppShell
-      title="Dashboard"
-      subtitle="Passkey smart account overview, GasKey quotas, and Atlantic readiness"
+      title="Overview"
     >
       <DashboardView />
     </AppShell>

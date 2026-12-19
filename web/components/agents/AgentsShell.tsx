@@ -188,15 +188,18 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
       )}
       {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">{error}</p>}
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <GrantEditor review={preview} disabled={busy || pending} />
+        <GrantEditor key={state?.wallet.erc20?.decimals ?? "raw"} tokenDecimals={state?.wallet.erc20?.decimals} review={preview} disabled={busy || pending} />
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary" />Inspect a GasKey</CardTitle>
+            <CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary" />Check or revoke access</CardTitle>
             <p className="text-xs text-muted-foreground">Look up an active agent or paste a grant ID to check its history. Expired grants must be revoked before creating a replacement.</p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Detail label="Wallet" value={wallet ?? "Sign in or watch a wallet"} />
-            <Detail label="Registry" value={config.deployments.gasKeyRegistry ?? "Unavailable"} />
+            <details>
+              <summary className="cursor-pointer text-sm text-muted-foreground">Wallet and registry addresses</summary>
+              <Detail label="Wallet" value={wallet ?? "Sign in or watch a wallet"} />
+              <Detail label="Registry" value={config.deployments.gasKeyRegistry ?? "Unavailable"} />
+            </details>
             <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void inspect(query.trim()); }}>
               <Input disabled={busy || pending} className="min-w-0 text-xs" aria-label="Agent address or grant ID" placeholder="Agent address or grant ID"
                 value={query} onChange={e => { setQuery(e.target.value); setSnapshot(null); }} />
@@ -229,7 +232,7 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
             </DialogHeader>
             <div className="min-w-0">
               <Detail label="Atlantic · 688689" value={wallet ?? "Preview only"} />
-              {review.action.kind === "authorize" ? <Policy policy={review.action.createParams} /> : (
+              {review.action.kind === "authorize" ? <Policy policy={review.action.createParams} tokenDecimals={state?.wallet.erc20?.decimals} /> : (
                 <>
                   <Detail label="Grant ID" value={review.action.grantId} />
                   <Detail label="Agent" value={snapshot?.grant.agent ?? ""} />
@@ -245,9 +248,12 @@ function Management({ wallet, owner }: { wallet: Address | null; owner: ReturnTy
                   {(state?.relayer.localWallet || state?.relayer.faucetEnabled) && (
                     <Detail label="Maximum relayer fee" value={review.action.kind === "revoke" ? "0.0045 test PHRS" : "0.0095 test PHRS"} />
                   )}
-                  <Detail label="Wallet nonce" value={String(review.approval.opNonce)} />
                   <Detail label="Sign before" value={new Date(Number(review.approval.deadline) * 1000).toISOString()} />
-                  <Detail label="EIP-712 digest" value={review.digest} />
+                  <details className="text-sm">
+                    <summary className="cursor-pointer">Technical details</summary>
+                    <Detail label="Wallet nonce" value={String(review.approval.opNonce)} />
+                    <Detail label="EIP-712 digest" value={review.digest} />
+                  </details>
                 </>
               )}
             </div>

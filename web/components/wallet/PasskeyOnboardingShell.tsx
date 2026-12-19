@@ -142,7 +142,7 @@ export function PasskeyOnboardingShell() {
             <p className="mx-auto mt-4 max-w-[25rem] text-[15px] leading-relaxed text-muted-foreground sm:text-lg min-[900px]:mx-0 min-[900px]:mt-6">
               {ready ? "Your wallet is unlocked on this device."
                 : metadata ? "Use your fingerprint, face or device PIN to unlock your wallet."
-                : "Create a wallet with your fingerprint, face or device PIN. No seed phrase to remember."}
+                : "Use your fingerprint, face or device PIN. Start with test tokens on Pharos Atlantic."}
             </p>
             <div className="mx-auto mt-6 max-w-sm space-y-3 min-[900px]:mx-0 min-[900px]:mt-8">
               {metadata && (
@@ -194,7 +194,7 @@ export function PasskeyOnboardingShell() {
             <FolderOpen className="size-7 text-primary" />
             <DialogTitle className="text-xl">Bring your wallet here</DialogTitle>
             <DialogDescription className="text-sm leading-relaxed">
-              Choose the file from Settings → Export Metadata JSON on your original device. You’ll also need your passkey.
+              Choose the file from Settings → Download wallet file on your original device. You’ll also need your passkey.
             </DialogDescription>
             <input aria-label="Wallet file" type="file" accept=".json,application/json" disabled={busy}
               className="w-full min-w-0 rounded-xl border p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-foreground"
@@ -240,7 +240,7 @@ export function PasskeyOnboardingShell() {
             <p className="text-sm leading-relaxed">To use another device, export your wallet file in Settings. You’ll need the file and the original passkey on the same site.</p>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {metadata ? "This browser saves one wallet. To create another, use a separate browser profile so this one stays safe."
-                : "Creating a passkey saves your wallet on this device. Deploying it on the testnet is a separate step in Wallet."}
+                : "Creating a passkey saves your wallet on this device. Then open Wallet to activate it on the test network."}
             </p>
           </>}
           {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}

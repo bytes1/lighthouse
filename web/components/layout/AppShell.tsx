@@ -10,7 +10,6 @@ import {
   Fuel,
   LayoutDashboard,
   Menu,
-  Radio,
   Settings,
   ShieldCheck,
   Wallet,
@@ -18,7 +17,6 @@ import {
 } from "lucide-react";
 import { LighthouseLogo } from "@/components/brand/LighthouseLogo";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { NetworkContext, useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePasskeyWallet } from "@/hooks/usePasskeyWallet";
@@ -36,25 +34,25 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    heading: "MAIN",
+    heading: "Main",
     items: [
-      { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
+      { href: "/dashboard", label: "Overview", Icon: LayoutDashboard },
       { href: "/wallet", label: "Wallet", Icon: Wallet },
       { href: "/activity", label: "Activity", Icon: Activity }
     ]
   },
   {
-    heading: "AUTOMATION",
+    heading: "Manage",
     items: [
       { href: "/agents", label: "Agents", Icon: Bot },
-      { href: "/sponsorship", label: "Sponsorship", Icon: Fuel }
+      { href: "/settings", label: "Settings", Icon: Settings }
     ]
   },
   {
-    heading: "SYSTEM",
+    heading: "Advanced",
     items: [
       { href: "/security-lab", label: "Security Lab", Icon: ShieldCheck },
-      { href: "/settings", label: "Settings", Icon: Settings }
+      { href: "/sponsorship", label: "Gas coverage", Icon: Fuel }
     ]
   }
 ];
@@ -63,7 +61,7 @@ const MOBILE_BAR_ITEMS = [
   { href: "/dashboard", label: "Overview", Icon: LayoutDashboard },
   { href: "/wallet", label: "Wallet", Icon: Wallet },
   { href: "/agents", label: "Agents", Icon: Bot },
-  { href: "/security-lab", label: "Security", Icon: ShieldCheck },
+  { href: "/activity", label: "Activity", Icon: Activity },
   { href: "/settings", label: "Settings", Icon: Settings }
 ];
 
@@ -86,15 +84,12 @@ function SidebarContent({
           onClick={onNavigate}
           className="block rounded-xl p-1 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <LighthouseLogo showTagline />
+          <LighthouseLogo />
         </Link>
 
         <nav aria-label="Primary navigation" className="space-y-5">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.heading} className="space-y-1.5">
-              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/85">
-                {group.heading}
-              </p>
+          {NAV_GROUPS.map((group) => {
+            const links = (
               <div className="space-y-1">
                 {group.items.map(({ href, label, Icon }) => {
                   const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -120,8 +115,22 @@ function SidebarContent({
                   );
                 })}
               </div>
-            </div>
-          ))}
+            );
+            if (group.heading === "Advanced") {
+              return (
+                <details key={group.heading} open={group.items.some(item => pathname === item.href)}>
+                  <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Advanced tools</summary>
+                  {links}
+                </details>
+              );
+            }
+            return (
+              <div key={group.heading} className="space-y-1.5">
+                <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{group.heading}</p>
+                {links}
+              </div>
+            );
+          })}
         </nav>
       </div>
 
@@ -145,11 +154,11 @@ function SidebarContent({
                   rpcReachable ? "beacon-dot bg-emerald-500" : "bg-amber-500"
                 )}
               />
-              {rpcReachable === undefined ? "Checking…" : rpcReachable ? "688689" : "Retrying…"}
+              {rpcReachable === undefined ? "Checking…" : rpcReachable ? "Online" : "Retrying…"}
             </span>
           </div>
           <p className="mt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-            {blockNumber ? `Block #${blockNumber}` : "Read-only RPC"}
+            {blockNumber ? `Block #${blockNumber}` : "Atlantic testnet"}
           </p>
         </div>
       </div>
@@ -243,7 +252,7 @@ export function AppShell({
 
               <div className="flex items-center gap-2 sm:gap-3">
                 <Link
-                  href="/settings"
+                  href={activeAddress ? "/settings" : "/"}
                   className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-mono text-foreground backdrop-blur-sm transition-all hover:border-primary/50 hover:shadow-[0_0_16px_-6px_hsl(var(--primary)/0.5)] sm:inline-flex"
                 >
                   <span
@@ -257,22 +266,19 @@ export function AppShell({
                       ? shortenAddress(activeAddress)
                       : metadata
                         ? "Passkey (Undeployed)"
-                        : "No Wallet Connected"}
+                        : "Connect wallet"}
                   </span>
                 </Link>
 
-                <Badge variant="outline" className="hidden gap-1.5 md:inline-flex">
-                  <Radio className="h-3 w-3 text-primary" aria-hidden="true" />
-                  <span>{reachable === undefined ? "Checking RPC" : reachable ? "Atlantic Read-Only" : "Retrying RPC"}</span>
-                </Badge>
+                <span className="hidden text-xs text-muted-foreground min-[460px]:inline">{reachable === false ? "Reconnecting…" : "Atlantic testnet"}</span>
 
-                <ThemeSwitcher />
+                <ThemeSwitcher className="max-[380px]:hidden" />
               </div>
             </div>
           </header>
 
           {/* Route Workspace */}
-          <main key={pathname} className="page-entrance flex-1 px-4 py-6 sm:px-6 lg:px-8"><NetworkContext.Provider value={status}>{children}</NetworkContext.Provider></main>
+          <main key={pathname} className="page-entrance mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8"><NetworkContext.Provider value={status}>{children}</NetworkContext.Provider></main>
         </div>
       </div>
 

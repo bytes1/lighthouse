@@ -8,8 +8,7 @@ export const dynamic = "force-dynamic";
 export default function SponsorshipPage() {
   return (
     <AppShell
-      title="Gas Sponsorship"
-      subtitle="Live Atlantic SponsorRegistry vaults, conservative reservations, and agent quotas"
+      title="Gas coverage"
     >
       <SponsorshipView history={loadCommittedSecurityLabEvidence().history} />
     </AppShell>

@@ -295,3 +295,12 @@ Found simultaneous IPv6 development and IPv4 relay servers on port 3000. The dev
 
 ### Integrated development startup
 pnpm dev:web now loads the relay enable flag and local test relay key from root .env through scripts/local-owner-relay.mjs. Only the previously authorized localhost wallet ending C887 is allowed in this mode. Keep the exposed test signer local. Use pnpm --dir web run dev:readonly for an explicit read-only preview. This supersedes earlier instructions requiring the separate production launcher for sponsorship.
+
+### Wallet usability update
+The overview now guides activation before sending. Security Lab and gas coverage are under Advanced tools. Test USDC GasKey limits use token amounts when decimals are available. Custom token limits use raw units. The localhost relay restriction is unchanged. Browser verification used mocked reads and no broadcasts.
+
+### Funded transfer follow-up
+The dedicated test agent ending 4Bad successfully executed the full 0.10 mUSDC limit on Atlantic. See PROGRESS.md for receipt links. The passkey authorization was sponsored and the agent paid execution gas. The grant is exhausted, separate from the revoked zero-balance agent grant. Do not resubmit either transaction. Keep the new local signer file ignored.
+
+### External agent activity
+Activity and Overview merge wallet-scoped local history with recent GasKey registry events verified against Atlantic receipts. Refresh checks recent events. Load older agent activity reads the preceding page (up to 3,000 blocks, 20 events). The browser caches up to 100 agent records. Owner transfers and wallet activations still rely on browser history.

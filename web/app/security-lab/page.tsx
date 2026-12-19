@@ -9,8 +9,7 @@ export default function SecurityLabPage() {
 
   return (
     <AppShell
-      title="Security Lab"
-      subtitle="Challenge boundary verification (5A/5B/B/5C) and truthful evidence provenance"
+      title="Security lab"
     >
       <SecurityLabView initial={initialEvidence} />
     </AppShell>

@@ -318,3 +318,21 @@ LOCAL PASS for 38 web tests, nonincremental TypeScript check and production buil
 
 ### Integrated localhost development relay
 LOCAL PASS for pnpm test:web (38/38) and pnpm dev:web startup. Isolated mobile Chrome with public wallet metadata and a dummy credential reached the MockUSDC transfer review with zero read-only warnings. Browser writes blocked. Live signing and submission NOT RUN.
+
+### Wallet usability update
+LOCAL PASS for 38/38 web tests and nonincremental TypeScript. SIMULATED desktop and mobile Chrome checks used a virtual passkey, fixture balances and blocked writes. Checked setup, QR receive, transfer review reset and GasKey token conversion. Live signing, broadcasts and production build NOT RUN.
+
+### Brave GasKey live test — 2026-12-18
+- ATLANTIC CONFIRMED. Wallet 0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887 authorized grant 0xf2819d440e3dcb9f7520667c986408d2fd7c93a18292fd3a41bec72a591ff646 in block 34964495 ([creation](https://atlantic.pharosscan.xyz/tx/0xb789c47f026baeeeec6052c0b90cc45ed75886684271d2e0cef1e4fd8a48e263)) and revoked it in block 34964787 ([revocation](https://atlantic.pharosscan.xyz/tx/0x070819233bf511a10c29e8767614638e70c02fa36cb263f8f8a072c90024b715)). Both type 0x53 receipts had FaucetSponsor approval events and unchanged sender balances. Fees were 909900000000000 and 411728000000000 wei respectively.
+- FAILED to confirm execution. Agent 0x19EFd07ebACB809B76f23790cE19C76d7a1e1a29 attempted one 0.10 mUSDC transfer to 0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27. RPC error -32600, hash 0x84165f125daac9d7757b68c898e8996b1652055b747a6ea98893d3ff5753ecc3 visible without a block, no receipt through block 34964921 after operation deadline 1797615050. No retries. Wallet balance 0.70 mUSDC, grant v2 revoked with zero asset usage.
+- SIMULATED via historical Atlantic eth_call. Identical executeWithGasKey transfer calldata from the agent returned zero at 34964786 and reverted InactiveGasKey() (0xe861823a) at 34964787. No live agent execution success claimed.
+
+### Funded agent transfer — 2026-12-18
+ATLANTIC CONFIRMED on chain 688689. A separate agent avoided the previous pending nonce.
+- [Funding](https://atlantic.pharosscan.xyz/tx/0x259592de0f7e920aa5c7121083cd7a14a7bafe65a6723bbc0cef3fa71bedb10e) in block 34965146 sent 0.003 test PHRS to 0x07Ef3b9f6C3a33Fb0A1e3BcA21990F87A9964Bad. Funding fee 0.000042 PHRS.
+- [Brave passkey authorization](https://atlantic.pharosscan.xyz/tx/0x7ab932b17961d5602f27c816f639a38c8fcd47abbc3a31393b71623103bdcaab) in block 34965310 created grant 0xaf6342d71148b85d6d4df4c652e20874590b4348e4cd4d3d8e4df79377e8592b. FaucetSponsor paid 0.000876406 PHRS on the type 0x53 transaction.
+- [Agent execution](https://atlantic.pharosscan.xyz/tx/0x5db86e43de58caced8a076af51921c2effcb024b4b76988a88dc26b04ab6f385) in block 34965359 used executeWithGasKey, nonce 0, type 0x02. The local agent paid 0.0003049 PHRS directly (152450 gas), retaining 0.0026951 PHRS. The Transfer log and balanceOf at blocks 34965358 and 34965359 confirmed 100000 units of test USDC from 0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887 to 0xC176c1c6cDf68C852A8b4B80DDBcB9AacCf44E27. Wallet balance fell from 0.70 to 0.60 mUSDC.
+- Verified via eth_getTransactionReceipt, eth_getTransactionByHash, eth_getBalance, eth_call and Brave Read grant at block 34965399. One execution, limit exhausted, no revocation of this new grant. No custom sponsor or assigned quota used.
+
+### Wallet activity sync
+LOCAL PASS for pnpm test:web (41/41) and pnpm --dir web exec tsc --noEmit --incremental false. ATLANTIC CONFIRMED read-only in Brave. All showed five distinct transactions after refresh, Transfers showed two, and Agents showed four. The 0.10 mUSDC transfer at 34965359 showed the agent-paid 0.0003049 PHRS fee. No transactions submitted.

@@ -108,6 +108,10 @@ export function SponsorshipView({ history }: { history: BoundaryHistory }) {
 
   return (
     <div className="space-y-5">
+      <Card className="p-5">
+        <CardTitle>Who pays the network fee?</CardTitle>
+        <CardDescription className="mt-2">When you send tokens, Lighthouse checks whether a sponsor can cover the fee. The balances below are shared pools. Your wallet shows whether you can request coverage for a specific action.</CardDescription>
+      </Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Badge variant="secondary">Read only</Badge>
@@ -125,9 +129,10 @@ export function SponsorshipView({ history }: { history: BoundaryHistory }) {
           address={config.protocol.faucetSponsor} vault={data?.faucet} />
       </div>
 
-      <Card>
+      <details className="space-y-3">
+        <summary className="cursor-pointer rounded-xl border bg-card p-4 text-sm font-medium">Compare sponsorship limits by address</summary>
+        <Card>
         <CardHeader>
-          <CardTitle>Compare sponsorship limits</CardTitle>
           <CardDescription>Enter public addresses to read TargetedSponsor allowances. A Lighthouse grant ID checks a separate policy. All fields are optional.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -179,7 +184,8 @@ export function SponsorshipView({ history }: { history: BoundaryHistory }) {
             </div>
           )}
         </CardContent>
-      </Card>
+        </Card>
+      </details>
 
       <div className="grid items-start gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card className="min-w-0">

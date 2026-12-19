@@ -19,10 +19,10 @@ const glints = Array.from({ length: 105 }, (_, i) => {
     strokeWidth={1 + depth * 2} opacity={scatter(i + 900) * 0.85} />;
 });
 
-export function BeaconScene() {
+export function BeaconScene({ compact = false }: { compact?: boolean } = {}) {
   const [paused, setPaused] = useState(false);
   return (
-    <div className={styles.scene} data-paused={paused}>
+    <div className={compact ? `${styles.scene} ${styles.compact}` : styles.scene} data-paused={paused}>
       <svg viewBox="0 0 900 680" aria-hidden="true" className="block w-full">
         <defs>
           <radialGradient id="sky" cx=".63" cy=".69" r=".69">

@@ -89,3 +89,29 @@
 @keyframes pulse { to { transform: scale(1.25); opacity: .78; } }
 @keyframes shimmer { to { opacity: .1; } }
 @keyframes drift { to { transform: translateX(-24px); opacity: .12; } }
+
+.scene.compact {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 65%;
+  height: 100%;
+  transform: none;
+  mask-image: none;
+}
+.scene.compact > svg {
+  position: absolute;
+  width: clamp(510px, 100%, 600px);
+  top: 48%;
+  left: auto;
+  right: -6%;
+  margin: 0;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(to right, transparent 4%, black 55%);
+}
+.scene.compact button { right: 12px; bottom: 12px; }
+@media (max-width: 620px) {
+  .scene.compact { width: 55%; }
+  .scene.compact > svg { width: 385px; left: 61%; transform: translate(-63%, -50%); }
+  .scene.compact { mask-image: linear-gradient(to right, transparent, black 53%); }
+  .scene.compact button { top: 6px; right: 6px; bottom: auto; }
+}
