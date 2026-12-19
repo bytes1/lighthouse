@@ -1,10 +1,11 @@
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import * as budget from "../lib/server/relayBudget";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeFunctionData, encodeFunctionResult, keccak256, parseAbi, zeroHash, type Hex } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import {
   createLocalSecp256k1Signer, buildEip1167InitCode, buildErc20TransferOperation, computeOwnerOperationDigest,
-  computeRpIdHash, decodeSponsoredTransaction, LIGHTHOUSE_WALLET_ABI, LIGHTHOUSE_WALLET_FACTORY_ABI,
+  computeRpIdHash, WEBAUTHN_VERIFIER_ABI, decodeSponsoredTransaction, LIGHTHOUSE_WALLET_ABI, LIGHTHOUSE_WALLET_FACTORY_ABI,
   normalizeRpcReceipt, normalizeRpcTransaction, parseSpkiP256PublicKey, SPONSOR_REGISTRY_ABI,
   type JsonRpcTransport, type RawRpcReceipt, type RawRpcTransaction
 } from "@lighthouse/sdk";
@@ -17,7 +18,7 @@ const wallet = "0x1111111111111111111111111111111111111111";
 const factory = config.deployments.walletFactory!;
 const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const { qx, qy } = parseSpkiP256PublicKey(publicKey.export({ type: "spki", format: "der" }));
-const abi = [...LIGHTHOUSE_WALLET_FACTORY_ABI, ...LIGHTHOUSE_WALLET_ABI, ...SPONSOR_REGISTRY_ABI,
+const abi = [...WEBAUTHN_VERIFIER_ABI, ...LIGHTHOUSE_WALLET_FACTORY_ABI, ...LIGHTHOUSE_WALLET_ABI, ...SPONSOR_REGISTRY_ABI,
   ...parseAbi(["function maxGasPriceOf(address) view returns (uint256)",
     "function allowanceOf(address) view returns (uint256,uint256)",
     "function willPay((uint256,address,uint64,uint64,uint256,uint256,(address,uint256,bytes)[],bytes)) returns (bool)"])
@@ -31,7 +32,8 @@ function mockFaucet() {
   const op = buildErc20TransferOperation({ token: factory, recipient: sender, amount: 100n,
     nonce: 0n, deadline: 400n, allowedRelayer: sender });
   const results = {
-    implementation: wallet, predictWalletAddress: wallet as string, isDeployed: false, createWallet: wallet,
+    verifier: factory, verifyAssertion: true, factory, allowedOrigin: "http://localhost:3000",
+    rpIdHash: computeRpIdHash("localhost"), implementation: wallet, predictWalletAddress: wallet as string, isDeployed: false, createWallet: wallet,
     nonce: 0n, getOperationDigest: computeOwnerOperationDigest(688689n, wallet, op), executeWithPasskey: "0x",
     cfg: wallet, paused: false, withdrawalOf: [0n, 0n], lockedBalanceOf: 10n ** 20n,
     maxGasPriceOf: 20000000000n, allowanceOf: [10n ** 16n, 1n], willPay: true
@@ -50,7 +52,7 @@ function mockFaucet() {
       if (method === "eth_estimateGas") return options.estimate as T;
       if (method === "eth_sendRawTransaction") {
         sent.push(params[0] as Hex);
-        return keccak256(sent[0]) as T;
+        return keccak256(params[0] as Hex) as T;
       }
       const input = params[0] as { data: Hex; from: string; to: string };
       const decoded = decodeFunctionData({ abi, data: input.data });
@@ -66,7 +68,9 @@ function mockFaucet() {
     }
   };
   const base = { settings, transport, trustedFactoryAddress: factory, expectedChainId: 688689 };
-  const deploy = () => validateAndRelayDeployWallet({ ...base, body: { chainId: 688689, factoryAddress: factory,
+  const deploy = (approved = false) => validateAndRelayDeployWallet({ ...base, body: { chainId: 688689, factoryAddress: factory,
+    activationDeadline: Math.floor(Date.now() / 1000) + 240,
+    assertion: approved ? { authenticatorData: "0x01", clientDataJSON: "{}", r: zeroHash, s: zeroHash } : undefined,
     ownerPubKeyX: qx, ownerPubKeyY: qy, rpIdHash: computeRpIdHash("localhost"),
     allowedOrigin: "http://localhost:3000", userSalt: zeroHash, preferSponsored: false } });
   const transfer = () => {
@@ -75,10 +79,54 @@ function mockFaucet() {
       walletAddress: wallet, operation: { ...op, nonce: "0", value: "100", deadline: "400" },
       assertion: { authenticatorData: "0x01", clientDataJSON: "{}", r: zeroHash, s: zeroHash } } });
   };
-  return { deploy, transfer, sent, results, options };
+  return { deploy, transfer, sent, results, options, settings };
 }
 
 describe("FaucetSponsor owner relay", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("requires the faucet and rejects a mixed shared and pinned configuration", () => {
+    const env = { RELAYER_SHARED_LOCAL: "true", RELAYER_ENABLED: "true" };
+    expect(readRelayerEnvSettings(env).enabled).toBe(false);
+    const shared = { ...env, RELAYER_SPONSOR_ADDRESS: faucet };
+    expect(readRelayerEnvSettings(shared)).toMatchObject({ enabled: true, sharedLocal: true, localWallet: undefined });
+    expect(readRelayerEnvSettings({ ...shared, RELAYER_LOCAL_WALLET: wallet }).enabled).toBe(false);
+  });
+
+  it("verifies activation, then budgets the predicted wallet independently of the factory", async () => {
+    const reserve = vi.spyOn(budget, "reserveRelayFee").mockReturnValue(undefined);
+    const mock = mockFaucet();
+    Object.assign(mock.settings, { sharedLocal: true, localWallet: undefined });
+    expect((await mock.deploy()).code).toBe("ACTIVATION_REQUIRED");
+    mock.results.verifyAssertion = false;
+    expect((await mock.deploy(true)).code).toBe("INVALID_ACTIVATION");
+    mock.results.verifyAssertion = true;
+    mock.results.willPay = false;
+    expect((await mock.deploy(true)).ok).toBe(false);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(mock.sent).toHaveLength(0);
+    mock.results.willPay = true;
+    for (const address of [wallet, mock.settings.signer!.address]) {
+      mock.results.predictWalletAddress = address;
+      expect((await mock.deploy(true)).ok).toBe(true);
+      expect(reserve).toHaveBeenLastCalledWith(address, 120000n * 10000000000n);
+    }
+  });
+
+  it("stops before broadcasting if the wallet origin or gas budget fails", async () => {
+    const reserve = vi.spyOn(budget, "reserveRelayFee").mockReturnValue("Daily limit");
+    const mock = mockFaucet();
+    Object.assign(mock.settings, { sharedLocal: true, localWallet: undefined });
+    mock.results.allowedOrigin = "https://other.example";
+    expect((await mock.transfer()).code).toBe("UNTRUSTED_WALLET");
+    expect(reserve).not.toHaveBeenCalled();
+    mock.results.allowedOrigin = "http://localhost:3000";
+    expect((await mock.transfer()).error).toBe("Daily limit");
+    expect(mock.sent).toHaveLength(0);
+    reserve.mockReturnValue(undefined);
+    expect((await mock.transfer()).ok).toBe(true);
+  });
+
   for (const method of ["deploy", "transfer"] as const) {
     it("sponsors " + method + " without trusting the client preference", async () => {
       const mock = mockFaucet();

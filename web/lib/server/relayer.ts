@@ -17,6 +17,8 @@ import {
   buildSponsoredTransactionRequest,
   callReadOnly,
   computeOwnerOperationDigest,
+  computeRpIdHash,
+  WEBAUTHN_VERIFIER_ABI,
   createLocalSecp256k1Signer,
   encodeCreateWalletCalldata,
   encodeExecuteWithPasskeyCalldata,
@@ -41,6 +43,8 @@ import {
 } from "@lighthouse/sdk";
 import { LIGHTHOUSE_WEB_CONFIG } from "@/config/lighthouse";
 import { calldataFor, digestFor, type Approval } from "@/lib/lighthouse/gasKeys";
+import { activationChallenge } from "@/lib/lighthouse/activation";
+import { reserveRelayFee } from "./relayBudget";
 import { faucet, faucetAllowance, previewFaucet, SponsorshipDenied } from "./faucet";
 import type { FeePayerStatus } from "@/lib/lighthouse/activityStore";
 
@@ -56,6 +60,7 @@ const ERC20_VIEW_ABI = parseAbi([
 ]);
 
 export interface RelayerEnvSettings {
+  sharedLocal?: boolean;
   localWallet?: Address;
   enabled: boolean;
   signer: LocalSecp256k1Signer | null;
@@ -97,6 +102,7 @@ const defaultRateWindow: RateLimitWindow = { hits: new Map() };
 export function readRelayerEnvSettings(
   env: Record<string, string | undefined> = process.env
 ): RelayerEnvSettings {
+  const sharedLocal = env.RELAYER_SHARED_LOCAL === "true";
   const scoped = env.RELAYER_LOCAL_WALLET !== undefined;
   const wallet = env.RELAYER_LOCAL_WALLET?.trim();
   const localWallet = wallet && isAddress(wallet) && getAddress(wallet) !== ZERO_ADDRESS
@@ -125,7 +131,8 @@ export function readRelayerEnvSettings(
     rpmRaw && /^\d+$/.test(rpmRaw) ? Math.max(1, Number(rpmRaw)) : 10;
 
   return {
-    enabled: enabled && (!sponsorRaw || (!!sponsorAddress && (!scoped || sponsorAddress === faucet))),
+    sharedLocal,
+    enabled: enabled && (!sharedLocal || (!scoped && sponsorAddress === faucet)) && (!sponsorRaw || (!!sponsorAddress && (!scoped || sponsorAddress === faucet))),
     signer,
     authToken: env.RELAYER_AUTH_TOKEN?.trim() || null,
     localWallet,
@@ -175,7 +182,7 @@ export function checkRelayerSecurityGates(params: {
       error: `Relay request exceeds ${MAX_RELAY_BODY_BYTES} byte limit.`
     };
   }
-  if (params.settings.localWallet &&
+  if ((params.settings.sharedLocal || params.settings.localWallet) &&
       (params.originHeader !== "http://localhost:3000" || params.hostHeader !== "localhost:3000")) {
     return { ok: false, status: 403, code: "LOCAL_ORIGIN_REQUIRED", error: "Use http://localhost:3000." };
   }
@@ -214,7 +221,7 @@ export function checkRelayerSecurityGates(params: {
   const windowStore = params.rateWindow ?? defaultRateWindow;
   const now = params.nowMs ?? Date.now();
   const cutoff = now - 60_000;
-  const clientKey = params.settings.localWallet ?? params.clientKey;
+  const clientKey = params.settings.sharedLocal ? "localhost" : params.settings.localWallet ?? params.clientKey;
   const recent = (windowStore.hits.get(clientKey) ?? []).filter((t) => t > cutoff);
   if (recent.length >= params.settings.maxRequestsPerMinute) {
     return {
@@ -459,7 +466,8 @@ type RelayRequest = {
 };
 
 // Serialize the local signer's nonce check through submission within this process.
-const busySigners = new Set<Address>();
+const runtime = globalThis as typeof globalThis & { lighthouseBusySigners?: Set<Address> };
+const busySigners = runtime.lighthouseBusySigners ??= new Set<Address>();
 async function signAndBroadcastRelayerTx(params: RelayRequest) {
   const sender = params.settings.signer?.address;
   if (!sender || busySigners.has(sender)) {
@@ -494,6 +502,9 @@ async function sendOnce(params: RelayRequest): Promise<{
 
   const scoped = params.settings.localWallet;
   const useFaucet = params.settings.sponsorAddress === faucet;
+  if (params.settings.sharedLocal && !useFaucet) {
+    return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE", error: "FaucetSponsor required." };
+  }
   const scopedDeploy = useFaucet && !!scoped && params.deploymentWallet === scoped &&
     params.to === LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory;
   if ((scoped && !scopedDeploy && getAddress(params.to) !== scoped) ||
@@ -555,6 +566,10 @@ async function sendOnce(params: RelayRequest): Promise<{
           error: err instanceof SponsorshipDenied ? err.message : "Could not verify FaucetSponsor. No transaction sent." };
       }
     }
+    if (params.settings.sharedLocal) {
+      const error = reserveRelayFee(params.deploymentWallet ?? params.to, request.gasLimit * request.maxFeePerGas);
+      if (error) return { ok: false, feePayerStatus: "SPONSORSHIP_UNAVAILABLE", error };
+    }
     const signed0x53 = await signSponsoredTransaction(request, signer);
     rawTx = signed0x53.rawTx;
     expectedTxHash = signed0x53.txHash;
@@ -602,6 +617,15 @@ async function sendOnce(params: RelayRequest): Promise<{
   }
 
   return { ok: true, txHash: outcome.txHash, feePayerStatus };
+}
+
+async function isLocalWallet(transport: JsonRpcTransport, wallet: Address, factory: Address) {
+  const [creator, origin, rp] = await Promise.all([
+    readContract<Address>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "factory"),
+    readContract<string>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "allowedOrigin"),
+    readContract<Hex>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "rpIdHash")
+  ]);
+  return creator === getAddress(factory) && origin === "http://localhost:3000" && rp === computeRpIdHash("localhost");
 }
 
 // GasKey relays only pay for these two owner methods. Sponsorship of subsequent
@@ -655,6 +679,9 @@ export async function relayGasKey(
   if (runtime.toLowerCase() !== "0x" + buildEip1167InitCode(implementation).slice(22)) {
     throw new Error("Untrusted wallet.");
   }
+  if (settings.sharedLocal && !await isLocalWallet(transport, wallet, walletFactory)) {
+    throw new Error("Use a Lighthouse wallet registered on localhost.");
+  }
   const [nonce, registry, digest] = await Promise.all([
     readContract<bigint>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "nonce"),
     readContract<Address>(transport, wallet, LIGHTHOUSE_WALLET_ABI, "gasKeyRegistry"),
@@ -690,6 +717,8 @@ export async function validateAndRelayDeployWallet(params: {
     rpIdHash?: Hex;
     allowedOrigin?: string;
     userSalt?: Hex;
+    activationDeadline?: number;
+    assertion?: WebAuthnAssertion;
     preferSponsored?: boolean;
   };
 }): Promise<{
@@ -776,6 +805,24 @@ export async function validateAndRelayDeployWallet(params: {
   if (params.settings.localWallet && (getAddress(predicted) !== params.settings.localWallet ||
       identity.allowedOrigin !== "http://localhost:3000")) {
     return { ok: false, status: 403, code: "WALLET_OUT_OF_SCOPE", error: "Wallet outside relay scope." };
+  }
+
+  if (params.settings.sharedLocal) {
+    const deadline = body.activationDeadline;
+    const now = Math.floor(Date.now() / 1000);
+    const signer = params.settings.signer;
+    if (!signer || !deadline || !Number.isSafeInteger(deadline) || deadline <= now || deadline > now + 300 ||
+        !body.assertion || identity.allowedOrigin !== "http://localhost:3000" ||
+        identity.rpIdHash !== computeRpIdHash("localhost")) {
+      return { ok: false, status: 403, code: "ACTIVATION_REQUIRED", error: "Confirm activation with your localhost passkey." };
+    }
+    const challenge = activationChallenge(params.expectedChainId, params.trustedFactoryAddress, signer.address, identity, deadline);
+    const verifier = await readContract<Address>(params.transport, params.trustedFactoryAddress,
+      LIGHTHOUSE_WALLET_FACTORY_ABI, "verifier").catch(() => null);
+    const valid = verifier && await readContract<boolean>(params.transport, verifier, WEBAUTHN_VERIFIER_ABI,
+      "verifyAssertion", [challenge, body.assertion, identity.ownerPubKeyX, identity.ownerPubKeyY,
+        identity.rpIdHash, identity.allowedOrigin]).catch(() => false);
+    if (!valid) return { ok: false, status: 403, code: "INVALID_ACTIVATION", error: "Could not verify the activation passkey." };
   }
 
   const alreadyDeployed = await readContract<boolean>(
@@ -952,14 +999,14 @@ export async function validateAndRelayOwnerOperation(params: {
   }
 
   const nowSec = params.nowSeconds ?? BigInt(Math.floor(Date.now() / 1000));
-  if (op.deadline <= nowSec || (params.settings.localWallet && op.deadline > nowSec + 600n)) {
+  if (op.deadline <= nowSec || ((params.settings.sharedLocal || params.settings.localWallet) && op.deadline > nowSec + 600n)) {
     return { ok: false, status: 400, code: "EXPIRED_DEADLINE", error: "Operation deadline has expired." };
   }
 
   const relayerAddr = params.settings.signer?.address;
   if (
     relayerAddr &&
-    (params.settings.localWallet || op.allowedRelayer !== ZERO_ADDRESS) &&
+    (params.settings.sharedLocal || params.settings.localWallet || op.allowedRelayer !== ZERO_ADDRESS) &&
     op.allowedRelayer.toLowerCase() !== relayerAddr.toLowerCase()
   ) {
     return {
@@ -977,6 +1024,9 @@ export async function validateAndRelayOwnerOperation(params: {
     if (runtime.toLowerCase() !== "0x" + buildEip1167InitCode(implementation).slice(22)) {
       return { ok: false, status: 403, code: "UNTRUSTED_WALLET", error: "Wallet implementation mismatch." };
     }
+  }
+  if (params.settings.sharedLocal && !await isLocalWallet(params.transport, wallet, params.trustedFactoryAddress)) {
+    return { ok: false, status: 403, code: "UNTRUSTED_WALLET", error: "Use a Lighthouse wallet registered on localhost." };
   }
   const onChainNonce = await readContract<bigint>(
     params.transport,

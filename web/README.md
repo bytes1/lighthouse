@@ -26,7 +26,7 @@ Lighthouse Passkey Smart Wallet frontend (**Parts 07–10**) built with Next.js 
 - `/settings` — Theme Switcher, Passkey Session Lock/Unlock, Metadata Export/Import, Forget Wallet & Disclosed MVP Limits
 
 ## Scripts & Environment
-With the root `.env` set to `RELAYER_ENABLED=true` and the approved Atlantic test signer in `RELAYER_PRIVATE_KEY`, `pnpm dev:web` starts the development frontend and FaucetSponsor relay together on localhost. This test setup accepts only wallet `0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887`. The launcher exits on a missing or mismatched signer when enabled. If disabled, development starts read-only. Use `pnpm --dir web run dev:readonly` to force read-only mode without changing the file. Restart after changing environment settings.
+With the root `.env` set to `RELAYER_ENABLED=true` and the approved Atlantic test signer in `RELAYER_PRIVATE_KEY`, `pnpm dev:web` starts the development frontend and FaucetSponsor relay together on localhost. Any Lighthouse passkey wallet created at `http://localhost:3000` can request coverage. The launcher exits on a missing or mismatched signer when enabled. If disabled, development starts read-only. Use `pnpm --dir web run dev:readonly` to force read-only mode without changing the file. Restart after changing environment settings.
 
 Run from repository root:
 ```powershell
@@ -51,12 +51,14 @@ The isolated test launcher uses the existing exposed Atlantic deployer. Only run
 ```powershell
 pnpm build:sdk
 pnpm build:web
-pnpm run relay:local --use-test-deployer 0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887
+pnpm run relay:local --use-test-deployer
 ```
 
-Open [the wallet](http://localhost:3000/wallet) in the browser that registered the passkey. The launcher reads the root test signer at runtime and starts Next.js on loopback with the wallet restriction. It never writes web environment files. Keep this launcher out of public hosting. Use Ctrl+C to stop it and start the ordinary preview without relay settings to return to read-only mode.
+Open [the wallet](http://localhost:3000/wallet) in the browser that registered the passkey. The launcher reads the root test signer at runtime and starts Next.js on loopback. It never writes web environment files. Keep this launcher out of public hosting. Use Ctrl+C to stop it and start the ordinary preview without relay settings to return to read-only mode.
 
-The launcher pins the official Atlantic FaucetSponsor and accepts only the selected wallet and localhost origin. To deploy a different test wallet, launch with its predicted address. The factory prediction must match the selected address. The deployment button or passkey approval can immediately submit the reviewed action.
+The launcher uses the official Atlantic FaucetSponsor. Confirm activation with your passkey within five minutes. The relay checks the signature against the exact factory call and relayer. Transfers, GasKey creation and revocation require separate passkey approvals. Each approval can submit immediately.
+
+Each wallet can submit three times per rolling minute and reserve up to 0.03 test PHRS per UTC day. All wallets share a 0.10 test PHRS daily limit and a six-request per minute gate per route instance. These limits do not increase the faucet allowance. Before signing, the relay reserves the maximum estimated fee including headroom, even if the faucet ultimately pays or submission is uncertain. The local ledger in `web/.relay-data/` survives restarts. Run one server on a trusted machine with writable persistent storage. The exposed test key can still be used outside these controls.
 
 The server simulates the operation, estimates sponsored gas with 20% headroom and checks registry limits, shared relay allowance, willPay and pending nonce. Failed previews stop submission. The relay never retries with an ordinary transaction. A late sponsor refusal can still charge the sender. At 10 gwei the maximum relay exposure is 0.0055 PROS per deployment, 0.0045 per transfer or revocation and 0.0095 per grant. Check Activity or the GasKey receipt for payment evidence. The faucet policy event and unchanged sender balance are required for confirmation.
 

@@ -336,3 +336,6 @@ ATLANTIC CONFIRMED on chain 688689. A separate agent avoided the previous pendin
 
 ### Wallet activity sync
 LOCAL PASS for pnpm test:web (41/41) and pnpm --dir web exec tsc --noEmit --incremental false. ATLANTIC CONFIRMED read-only in Brave. All showed five distinct transactions after refresh, Transfers showed two, and Agents showed four. The 0.10 mUSDC transfer at 34965359 showed the agent-paid 0.0003049 PHRS fee. No transactions submitted.
+
+### Shared localhost FaucetSponsor relay
+LOCAL PASS for `pnpm --filter @lighthouse/web test` (49/49), `pnpm --filter @lighthouse/web exec tsc --noEmit --incremental false` and both launcher syntax checks. Mock RPC tests cover passkey activation, transfers and GasKey grants and revocations. Local file tests cover fee limits and midnight rollover. Live Atlantic and browser activation NOT RUN. No broadcast or deployment.

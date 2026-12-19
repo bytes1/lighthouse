@@ -19,6 +19,7 @@ import {
   computeOwnerOperationDigest,
   type OwnerOperation,
 } from "@lighthouse/sdk";
+import { activationChallenge } from "@/lib/lighthouse/activation";
 import { ReceiveQrCode } from "@/components/wallet/ReceiveQrCode";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,12 +129,23 @@ export function WalletView() {
     setBusy(true);
     setTxNotice(null);
     try {
+      const factory = LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory;
+      const relayer = chainState?.relayer.relayerAddress;
+      if (!factory || !relayer) throw new Error("Refresh wallet status before activation.");
+      const activationDeadline = Math.floor(Date.now() / 1000) + 300;
+      const auth = chainState.relayer.faucetEnabled ? await authenticateBrowserPasskey({
+        credentialIdHex: metadata.credentialIdHex,
+        rpId: metadata.rpId,
+        challengeBytes32: activationChallenge(LIGHTHOUSE_WEB_CONFIG.network.chainId, factory, relayer, metadata, activationDeadline)
+      }) : undefined;
       const res = await fetch("/api/relay/deploy", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           chainId: LIGHTHOUSE_WEB_CONFIG.network.chainId,
-          factoryAddress: LIGHTHOUSE_WEB_CONFIG.deployments.walletFactory,
+          factoryAddress: factory,
+          activationDeadline,
+          assertion: auth?.assertion,
           ownerPubKeyX: metadata.ownerPubKeyX,
           ownerPubKeyY: metadata.ownerPubKeyY,
           rpIdHash: metadata.rpIdHash,
@@ -403,7 +415,7 @@ export function WalletView() {
             : canActivate ? <>
               {chainState?.relayer.faucetEnabled && <p className="text-sm text-muted-foreground">We’ll request gas coverage before activation. A late rejection may cost the relayer up to 0.0055 PROS.</p>}
               <Button size="lg" className="w-full" disabled={busy || loadingChainState} onClick={handleDeployWallet}>
-                {busy ? "Activating…" : chainState?.relayer.faucetEnabled ? "Request sponsored activation" : "Activate with relayer"}
+                {busy ? "Activating…" : chainState?.relayer.faucetEnabled ? "Activate with passkey" : "Activate with relayer"}
               </Button>
             </> : <Button variant="outline" disabled={loadingChainState || busy} onClick={() => void refreshChainState()}>Refresh status</Button>}
             {txNotice && (

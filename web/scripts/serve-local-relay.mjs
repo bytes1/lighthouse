@@ -4,8 +4,8 @@ import next from "next";
 
 // localhost can resolve to either loopback family. Use one Next handler and
 // one signer lock without exposing the test relay on a LAN interface.
-if (!process.env.RELAYER_LOCAL_WALLET || process.env.RELAYER_ENABLED !== "true") {
-  throw new Error("Start the restricted server through pnpm relay:local.");
+if (process.env.RELAYER_SHARED_LOCAL !== "true" || process.env.RELAYER_ENABLED !== "true") {
+  throw new Error("Start the local server through pnpm relay:local.");
 }
 
 const app = next({ dev: process.env.NODE_ENV === "development", hostname: "localhost", port: 3000 });
@@ -29,4 +29,4 @@ try {
   await app.close();
   throw error;
 }
-console.log("Restricted Lighthouse relay ready at http://localhost:3000");
+console.log("Local Lighthouse relay ready at http://localhost:3000");

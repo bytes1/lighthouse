@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import * as budget from "../lib/server/relayBudget";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseAbi, decodeFunctionData, encodeFunctionResult, keccak256, type Hex, zeroAddress } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 import {
-  SPONSOR_REGISTRY_ABI, decodeSponsoredTransaction, PHAROS_ATLANTIC, buildEip1167InitCode, createLocalSecp256k1Signer,
+  computeRpIdHash, SPONSOR_REGISTRY_ABI, decodeSponsoredTransaction, PHAROS_ATLANTIC, buildEip1167InitCode, createLocalSecp256k1Signer,
   LIGHTHOUSE_GASKEY_REGISTRY_ABI, LIGHTHOUSE_WALLET_ABI, LIGHTHOUSE_WALLET_FACTORY_ABI,
   type JsonRpcTransport, SponsorApprovalStatus
 } from "@lighthouse/sdk";
@@ -66,7 +67,11 @@ describe("GasKey owner flow", () => {
     expect(() => transactionStatus(undefined)).toThrow();
   });
 
-  it.each([false, true])("validates both exact owner methods (faucet %s)", async (sponsored) => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(["direct", "scoped", "shared"])("validates both exact owner methods (%s)", async (mode) => {
+    const sponsored = mode !== "direct";
+    const reserve = vi.spyOn(budget, "reserveRelayFee").mockReturnValue(undefined);
     const signer = createLocalSecp256k1Signer(generatePrivateKey());
     const settings = { ...readRelayerEnvSettings({ RELAYER_LOCAL_WALLET: wallet, RELAYER_SPONSOR_ADDRESS: sponsored ? PHAROS_ATLANTIC.faucetSponsor : "" }), enabled: true, signer };
     const common = { walletAddress: wallet, allowedRelayer: signer.address, deadline: 400n, opNonce: 0n } as const;
@@ -102,6 +107,7 @@ describe("GasKey owner flow", () => {
         const results = {
           cfg: wallet, paused: false, withdrawalOf: [0n, 0n] as const, lockedBalanceOf: 10n ** 20n,
           maxGasPriceOf: 20000000000n, allowanceOf: [10n ** 16n, 1n] as const, willPay: true,
+          factory: ATLANTIC_CORE.walletFactory, allowedOrigin: "http://localhost:3000", rpIdHash: computeRpIdHash("localhost"),
           implementation: wallet, gasKeyRegistry: ATLANTIC_CORE.gasKeyRegistry, nonce,
           getCreateGasKeyDigest: digestFor(create), getRevokeGasKeyDigest: digestFor(revoke),
           authorizeGasKey: grantId, revokeGasKey: undefined
@@ -113,6 +119,7 @@ describe("GasKey owner flow", () => {
     };
     await expect(relayGasKey(transport, settings, { ...body(create), walletAddress: signer.address }, 100n))
       .rejects.toThrow("scope");
+    if (mode === "shared") Object.assign(settings, { sharedLocal: true, localWallet: undefined });
     expect((await relayGasKey(transport, settings, body(create), 100n)).ok).toBe(false);
     price = "0x2540be400";
     pending = "0x1";
@@ -128,5 +135,6 @@ describe("GasKey owner flow", () => {
     revoked = true;
     await expect(relayGasKey(transport, settings, body(revoke), 100n)).rejects.toThrow("revoked");
     expect(broadcasts).toBe(2);
+    expect(reserve).toHaveBeenCalledTimes(mode === "shared" ? 2 : 0);
   });
 });

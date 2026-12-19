@@ -22,3 +22,4 @@ contracts/broadcast/
 .DS_Store
 Thumbs.db
 *.log
+/web/.relay-data/
