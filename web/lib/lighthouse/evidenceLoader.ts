@@ -8,15 +8,14 @@ import type {
   TruthfulStatusLabel
 } from "./types";
 
-function resolveEvidenceDir(): string {
-  const candidates = [
-    path.join(process.cwd(), "evidence"),
-    path.resolve(process.cwd(), "..", "evidence")
-  ];
-  for (const dir of candidates) {
-    if (existsSync(dir)) return dir;
-  }
-  return candidates[0];
+// Resolve individual public files so Next never traces the entire evidence directory.
+function reportPaths(base: string) {
+  return {
+    probe: path.join(base, "evidence", "part01-network-probe.json"),
+    local: path.join(base, "evidence", "part04-local-boundary-report.json"),
+    challenge: path.join(base, "evidence", "part06"),
+    receipts: path.join(base, "evidence", "receipts")
+  };
 }
 
 function readJsonSafe(filePath: string): Record<string, unknown> | null {
@@ -36,15 +35,17 @@ function mapPrerequisiteStatus(raw: string | undefined): TruthfulStatusLabel {
 }
 
 export function loadCommittedSecurityLabEvidence(): SecurityLabEvidencePayload {
-  const evidenceDir = resolveEvidenceDir();
-  const part01 = readJsonSafe(path.join(evidenceDir, "part01-network-probe.json"));
-  const part04 = readJsonSafe(path.join(evidenceDir, "part04-local-boundary-report.json"));
-  const prereqDoc = readJsonSafe(path.join(evidenceDir, "part06", "prerequisites.json"));
-  const dryRunDoc = readJsonSafe(path.join(evidenceDir, "part06", "dry-run", "dry-run-report.json"));
-  const case5A = readJsonSafe(path.join(evidenceDir, "part06", "5a-identity-isolation.json"));
-  const case5B = readJsonSafe(path.join(evidenceDir, "part06", "5b-fee-reconciliation.json"));
-  const caseB = readJsonSafe(path.join(evidenceDir, "part06", "account-b-control.json"));
-  const case5C = readJsonSafe(path.join(evidenceDir, "part06", "5c-concurrency.json"));
+  const cwd = process.cwd();
+  const root = reportPaths(cwd);
+  const reports = existsSync(root.probe) || existsSync(root.challenge) ? root : reportPaths(path.dirname(cwd));
+  const part01 = readJsonSafe(reports.probe);
+  const part04 = readJsonSafe(reports.local);
+  const prereqDoc = readJsonSafe(path.join(reports.challenge, "prerequisites.json"));
+  const dryRunDoc = readJsonSafe(path.join(reports.challenge, "dry-run", "dry-run-report.json"));
+  const case5A = readJsonSafe(path.join(reports.challenge, "5a-identity-isolation.json"));
+  const case5B = readJsonSafe(path.join(reports.challenge, "5b-fee-reconciliation.json"));
+  const caseB = readJsonSafe(path.join(reports.challenge, "account-b-control.json"));
+  const case5C = readJsonSafe(path.join(reports.challenge, "5c-concurrency.json"));
 
   const p256 = (part01?.p256Precompile ?? {}) as Record<string, unknown>;
   const prereqInner = (prereqDoc?.prerequisites ?? {}) as Record<string, unknown>;
@@ -56,9 +57,9 @@ export function loadCommittedSecurityLabEvidence(): SecurityLabEvidencePayload {
     : [];
 
   const history = boundaryHistory(
-    readJsonSafe(path.join(evidenceDir, "part06", "manifest.json")),
+    readJsonSafe(path.join(reports.challenge, "manifest.json")),
     { "5A": case5A, "5B": case5B, B: caseB, "5C": case5C },
-    hash => readJsonSafe(path.join(evidenceDir, "receipts", `${hash}.json`))
+    hash => readJsonSafe(path.join(reports.receipts, `${hash}.json`))
   );
 
   function evidenceCard(id: keyof typeof history.statuses, title: string, summary: string,

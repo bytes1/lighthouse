@@ -307,3 +307,6 @@ Activity and Overview merge wallet-scoped local history with recent GasKey regis
 
 ### Shared localhost FaucetSponsor relay
 Restart `pnpm dev:web` to load the shared localhost FaucetSponsor launcher. It retains the existing exposed test signer. Keep it on loopback. New wallets approve activation with their passkey. The relay reserves three submissions per wallet per rolling minute and caps maximum fees at 0.03 test PHRS per wallet and 0.10 total per UTC day. Preserve `web/.relay-data/` across restarts. Sponsor approval is still required and a late rejection can charge the relayer.
+
+### Vercel preview
+Use web as the Vercel Next.js root and include workspace files outside it. Keep RELAYER_ENABLED=false and leave keys unset. The hosted preview supports browsing and passkey registration. The local relay still handles live submissions on localhost only.

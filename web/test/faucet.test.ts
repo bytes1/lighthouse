@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
+import * as hosted from "../lib/server/hostedBudget";
 import * as budget from "../lib/server/relayBudget";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeFunctionData, encodeFunctionResult, keccak256, parseAbi, zeroHash, type Hex } from "viem";
@@ -11,7 +12,7 @@ import {
 } from "@lighthouse/sdk";
 import { LIGHTHOUSE_WEB_CONFIG as config } from "../config/lighthouse";
 import { faucet, faucetPayment } from "../lib/server/faucet";
-import { readRelayerEnvSettings, validateAndRelayDeployWallet, validateAndRelayOwnerOperation } from "../lib/server/relayer";
+import { checkRelayerSecurityGates, readRelayerEnvSettings, validateAndRelayDeployWallet, validateAndRelayOwnerOperation } from "../lib/server/relayer";
 import evidence from "../../evidence/part06/step2-receipt-16.json";
 
 const wallet = "0x1111111111111111111111111111111111111111";
@@ -68,11 +69,11 @@ function mockFaucet() {
     }
   };
   const base = { settings, transport, trustedFactoryAddress: factory, expectedChainId: 688689 };
-  const deploy = (approved = false) => validateAndRelayDeployWallet({ ...base, body: { chainId: 688689, factoryAddress: factory,
+  const deploy = (approved = false, origin = "http://localhost:3000") => validateAndRelayDeployWallet({ ...base, body: { chainId: 688689, factoryAddress: factory,
     activationDeadline: Math.floor(Date.now() / 1000) + 240,
     assertion: approved ? { authenticatorData: "0x01", clientDataJSON: "{}", r: zeroHash, s: zeroHash } : undefined,
-    ownerPubKeyX: qx, ownerPubKeyY: qy, rpIdHash: computeRpIdHash("localhost"),
-    allowedOrigin: "http://localhost:3000", userSalt: zeroHash, preferSponsored: false } });
+    ownerPubKeyX: qx, ownerPubKeyY: qy, rpIdHash: computeRpIdHash(new URL(origin).hostname),
+    allowedOrigin: origin, userSalt: zeroHash, preferSponsored: false } });
   const transfer = () => {
     results.isDeployed = true;
     return validateAndRelayOwnerOperation({ ...base, nowSeconds: 100n, body: { chainId: 688689,
@@ -84,6 +85,41 @@ function mockFaucet() {
 
 describe("FaucetSponsor owner relay", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("enables only the configured production domain and uses the configured signer", () => {
+    const env = { VERCEL: "1", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "wallet.example",
+      RELAYER_PRIVATE_KEY: generatePrivateKey(), RELAYER_ENABLED: "true", BLOB_READ_WRITE_TOKEN: "mock" };
+    const settings = readRelayerEnvSettings(env);
+    expect(settings).toMatchObject({ enabled: true, hostedOrigin: "https://wallet.example", sponsorAddress: faucet });
+    expect(settings.signer?.address).toBe(createLocalSecp256k1Signer(env.RELAYER_PRIVATE_KEY).address);
+    const gate = { settings, clientKey: "test", authTokenHeader: null, bodyBytes: 1,
+      hostHeader: "wallet.example", originHeader: "https://wallet.example" };
+    expect(checkRelayerSecurityGates(gate).ok).toBe(true);
+    expect(checkRelayerSecurityGates({ ...gate, originHeader: "http://wallet.example" }).ok).toBe(false);
+    expect(checkRelayerSecurityGates({ ...gate, hostHeader: "preview.example" }).ok).toBe(false);
+    for (const override of [{ VERCEL_ENV: "preview" }, { BLOB_READ_WRITE_TOKEN: "" },
+      { RELAYER_ORIGIN: "http://other.example" }, { RELAYER_SPONSOR_ADDRESS: wallet }, { RELAYER_SHARED_LOCAL: "true" }]) {
+      expect(readRelayerEnvSettings({ ...env, ...override }).enabled).toBe(false);
+    }
+  });
+
+  it("checks hosted passkeys and stops before sending when the shared reservation fails", async () => {
+    const site = "https://wallet.example";
+    const reserve = vi.spyOn(hosted, "reserveHostedFee").mockResolvedValue("Ledger busy");
+    const mock = mockFaucet();
+    Object.assign(mock.settings, { hostedOrigin: site, localWallet: undefined });
+    expect((await mock.deploy(true)).code).toBe("ACTIVATION_REQUIRED");
+    expect((await mock.deploy(true, site)).error).toBe("Ledger busy");
+    expect((await mock.transfer()).code).toBe("UNTRUSTED_WALLET");
+    expect(mock.sent).toHaveLength(0);
+    mock.results.allowedOrigin = site;
+    mock.results.rpIdHash = computeRpIdHash("wallet.example");
+    reserve.mockResolvedValue(undefined);
+    expect((await mock.transfer()).ok).toBe(true);
+    expect(reserve).toHaveBeenLastCalledWith(mock.settings.signer!.address, wallet, 0n, 120000n * 10000000000n,
+      keccak256(mock.sent[0]));
+    expect(decodeSponsoredTransaction(mock.sent[0]).payer).toBe(faucet);
+  });
 
   it("requires the faucet and rejects a mixed shared and pinned configuration", () => {
     const env = { RELAYER_SHARED_LOCAL: "true", RELAYER_ENABLED: "true" };

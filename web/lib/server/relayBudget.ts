@@ -2,6 +2,13 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, unlinkSyn
 import { join } from "node:path";
 import { getAddress, parseEther, type Address } from "viem";
 
+export function checkFeeLimits(recent: number, personal: bigint, total: bigint, fee: bigint) {
+  if (fee <= 0n) throw Error("Invalid fee");
+  if (recent >= 3) return "This wallet has reached three submissions per minute. Try again shortly.";
+  if (personal + fee > parseEther("0.03")) return "Wallet daily gas limit reached. Try after midnight UTC.";
+  if (total + fee > parseEther("0.10")) return "Shared daily gas limit reached. Try after midnight UTC.";
+}
+
 // Reserve the full signed fee even if the RPC times out. Never refund an uncertain send.
 export function reserveRelayFee(wallet: Address, fee: bigint, now = Date.now(),
   directory = join(process.cwd(), ".relay-data")): string | undefined {
@@ -32,10 +39,8 @@ export function reserveRelayFee(wallet: Address, fee: bigint, now = Date.now(),
           }
         }
       }
-      if (recent >= 3) return "This wallet has reached three submissions per minute. Try again shortly.";
-      if (personal + fee > parseEther("0.03")) return "Wallet daily gas limit reached. Try after midnight UTC.";
-      if (total + fee > parseEther("0.10")) return "Shared daily gas limit reached. Try after midnight UTC.";
-      if (fee <= 0n) throw Error("Invalid fee");
+      const error = checkFeeLimits(recent, personal, total, fee);
+      if (error) return error;
       appendFileSync(journal, now + " " + owner + " " + fee + "\n", { flush: true });
     } finally {
       closeSync(fd);

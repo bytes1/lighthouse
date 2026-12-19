@@ -45,6 +45,11 @@ const RELAYER_PK =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" as const;
 
 describe("Part 08 passkey wallet flow & relayer security", () => {
+  it("keeps Vercel read-only without a production origin and private storage", () => {
+    expect(readRelayerEnvSettings({ VERCEL: "1", RELAYER_ENABLED: "true", RELAYER_PRIVATE_KEY: RELAYER_PK }))
+      .toMatchObject({ enabled: false, signer: null });
+  });
+
   it("restricts the local signer to the existing wallet and exact localhost origin", async () => {
     const env = { RELAYER_ENABLED: "true", RELAYER_PRIVATE_KEY: RELAYER_PK,
       RELAYER_LOCAL_WALLET: RECIPIENT_ADDR, RELAYER_SPONSOR_ADDRESS: TOKEN_ADDR };

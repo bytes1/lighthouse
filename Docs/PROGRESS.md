@@ -339,3 +339,6 @@ LOCAL PASS for pnpm test:web (41/41) and pnpm --dir web exec tsc --noEmit --incr
 
 ### Shared localhost FaucetSponsor relay
 LOCAL PASS for `pnpm --filter @lighthouse/web test` (49/49), `pnpm --filter @lighthouse/web exec tsc --noEmit --incremental false` and both launcher syntax checks. Mock RPC tests cover passkey activation, transfers and GasKey grants and revocations. Local file tests cover fee limits and midnight rollover. Live Atlantic and browser activation NOT RUN. No broadcast or deployment.
+
+### Vercel preview
+LOCAL PASS with pnpm --filter @lighthouse/web test (50/50) and the web/vercel.json build command from web with VERCEL=1. The initial build traced ignored private evidence. After narrowing file resolution, all three evidence routes included the nine public reports and the server traces excluded private evidence, environment files and the relay ledger. Hosted deployment NOT RUN.
