@@ -3,7 +3,7 @@
   <h1>Lighthouse</h1>
   <p><strong>Secure your assets. Empower your agents.</strong></p>
   <p>A passkey wallet for sponsored payments and limited agent access on Pharos Atlantic.</p>
-  <p><a href="#see-a-real-transfer">See a real transfer</a> · <a href="#try-it-yourself">Try it yourself</a> · <a href="#check-the-results">Check the results</a></p>
+  <p><strong><a href="https://youtu.be/p7HX6DdKjxk">Watch the demo on YouTube</a></strong> · <a href="#see-a-real-transfer">See a real transfer</a> · <a href="#try-it-yourself">Try it yourself</a> · <a href="#check-the-results">Check the results</a></p>
 </div>
 
 Lighthouse lets you send test tokens with your fingerprint, face or device PIN. You can also give a program permission to pay one recipient, set a spending limit and cancel access later.

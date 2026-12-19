@@ -4,7 +4,7 @@
 
 Pharos Atlantic testnet · 19 December 2026
 
-[Live transaction evidence](SUBMISSION_PROOF.md) · [Try the wallet](README.md#try-it-yourself) · [Developer toolkit](packages/sdk/README.md) · [Deployed contracts](Docs/DEPLOYMENTS.md)
+**[Watch the demo on YouTube](https://youtu.be/p7HX6DdKjxk)** · [Live transaction evidence](SUBMISSION_PROOF.md) · [Try the wallet](README.md#try-it-yourself) · [Developer toolkit](packages/sdk/README.md) · [Deployed contracts](Docs/DEPLOYMENTS.md)
 
 ## What we built
 

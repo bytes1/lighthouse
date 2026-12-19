@@ -2,17 +2,26 @@
 
 **Track 3 · Minimal Gasless App or Agent · Pharos Atlantic testnet · Network 688689**
 
+**[Watch the demo on YouTube](https://youtu.be/p7HX6DdKjxk)**
+
+## Organizer guidance and Account B
+
+**Code Cao recommended testing the challenge’s ReferenceApp with public sponsors on Pharos Atlantic.** He explained why Lighthouse could not be added to the TargetedSponsor allowlist.
+
+- **The request deadline had passed.** The [Step 2 schedule](https://gist.github.com/code-tsao/92d422995552b995c03150009f3c9249) closed requests for allowlisting, Track 1 funding and BYO grants on 16 December at 23:59 UTC+8.
+- **The public pool requires strict limits.** TargetedSponsor covers every caller to an approved contract without a per-wallet quota. Each contract must limit how often it can be used and enforce daily caps. Lighthouse allows unlimited wallet creation through `createWallet`, and `executeWithPasskey` can call many different contracts.
+
+**Following his guidance, we included [three live Atlantic receipts](#public-sponsor-checks) for ReferenceApp.** FaucetSponsor and TargetedSponsor each covered a transaction. ChallengeSponsor rejected the third request because the sender had no allowance. We also included the [Foundry test results](#repeat-the-checks) (52 of 52 passed) and [read-only checks of LighthouseSponsor’s limits](#custom-sponsor-checks).
+
+> **No Account B was assigned to us.** We used an independent test wallet and have no Account B control receipt. We did not run the assigned identity, fee or concurrency tests. Code Cao has not confirmed whether this evidence can replace the Account B requirements.
+
+## Lighthouse results
+
 Receipts checked on 19 December 2026
 
 [Submission overview](SUBMISSION.md) · [Wallet payment](#wallet-activation-and-sponsored-transfer) · [Agent payment](#live-agent-payment) · [Revocation](#revoking-a-separate-gaskey) · [Sponsor results](#public-sponsor-checks) · [Verification commands](#repeat-the-checks)
 
 **Live results** · The owner sent 0.30 mUSDC using a passkey. An agent later sent 0.10 mUSDC under a separate spending limit. The wallet paid **0 PHRS** in network fees for both payments.
-
-## Organizer guidance and Account B
-
-Code Cao recommended testing the challenge’s ReferenceApp with FaucetSponsor and TargetedSponsor, then showing how ChallengeSponsor responds when the sender has no allowance. We followed that guidance and included the [three transaction receipts](#public-sponsor-checks), [local tests](evidence/part04-local-boundary-report.json) and [read-only LighthouseSponsor checks](#custom-sponsor-checks).
-
-**No Account B was assigned to us.** We used an independent test wallet and have no Account B control receipt. We did not run the assigned identity, fee or concurrency tests. The organizer has not confirmed whether the independent evidence can replace those requirements.
 
 ## Wallet activation and sponsored transfer
 
