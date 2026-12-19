@@ -8,7 +8,11 @@ Receipts checked on 19 December 2026
 
 **Live results** · The owner sent 0.30 mUSDC using a passkey. An agent later sent 0.10 mUSDC under a separate spending limit. The wallet paid **0 PHRS** in network fees for both payments.
 
-**Account B disclosure.** We followed the organizer’s suggested independent test route. We received no assigned Account B and have no Account B control receipt. We did not run the assigned identity, fee or concurrency tests. Whether this independent evidence satisfies those requirements remains unconfirmed.
+## Organizer guidance and Account B
+
+Code Cao recommended testing the challenge’s ReferenceApp with FaucetSponsor and TargetedSponsor, then showing how ChallengeSponsor responds when the sender has no allowance. We followed that guidance and included the [three transaction receipts](#public-sponsor-checks), [local tests](evidence/part04-local-boundary-report.json) and [read-only LighthouseSponsor checks](#custom-sponsor-checks).
+
+**No Account B was assigned to us.** We used an independent test wallet and have no Account B control receipt. We did not run the assigned identity, fee or concurrency tests. The organizer has not confirmed whether the independent evidence can replace those requirements.
 
 ## Wallet activation and sponsored transfer
 
