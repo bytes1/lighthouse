@@ -1,14 +1,27 @@
 # Lighthouse | Transaction evidence
 
-**Track 2 · Pharos Atlantic testnet · Network 688689**
+**Track 3 · Minimal Gasless App or Agent · Pharos Atlantic testnet · Network 688689**
 
 Receipts checked on 19 December 2026
 
-[Submission overview](SUBMISSION.md) · [Agent payment](#live-agent-payment) · [Revocation](#revoking-a-separate-gaskey) · [Sponsor results](#public-sponsor-checks) · [Verification commands](#repeat-the-checks)
+[Submission overview](SUBMISSION.md) · [Wallet payment](#wallet-activation-and-sponsored-transfer) · [Agent payment](#live-agent-payment) · [Revocation](#revoking-a-separate-gaskey) · [Sponsor results](#public-sponsor-checks) · [Verification commands](#repeat-the-checks)
 
-**Live result** · A wallet owner used a passkey to set a spending limit. An agent then sent **0.10 mUSDC** to the approved recipient. FaucetSponsor covered the permission setup. The agent paid for the transfer. The wallet paid **0 PHRS** in network fees.
+**Live results** · The owner sent 0.30 mUSDC using a passkey. An agent later sent 0.10 mUSDC under a separate spending limit. The wallet paid **0 PHRS** in network fees for both payments.
 
 **Account B disclosure.** We followed the organizer’s suggested independent test route. We received no assigned Account B and have no Account B control receipt. We did not run the assigned identity, fee or concurrency tests. Whether this independent evidence satisfies those requirements remains unconfirmed.
+
+## Wallet activation and sponsored transfer
+
+**ATLANTIC CONFIRMED** · [Demo wallet](https://atlantic.pharosscan.xyz/address/0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887)
+
+| Step and receipt | Block | Fee payer | Fee in test PHRS |
+| --- | ---: | --- | ---: |
+| [Activate the wallet](https://atlantic.pharosscan.xyz/tx/0xfac0f534d3d732cf6e47781b8758807a441d9269ad9b940b71f26ba4dfd09bf8) | 34785805 | Test deployer | 0.0019206 |
+| [Send 0.30 mUSDC with a passkey](https://atlantic.pharosscan.xyz/tx/0xe3423b01e42d5120db7338a6a94ba00a2680f65c78dea45ba7e0edeeeef4699a) | 34868694 | FaucetSponsor | 0.000451478 |
+
+The token record shows 300,000 units moved from the wallet ending in C887 to the recipient ending in 4E27. The sponsored transaction (`0x53`) recorded FaucetSponsor’s approval. The submitting account’s PHRS balance stayed unchanged between blocks 34868693 and 34868694.
+
+**When coverage runs out** · [Local tests](web/test/faucet.test.ts) check that the wallet stops before sending when the sponsor declines or funds are insufficient. The [zero-allowance rejection](#public-sponsor-checks) below used the challenge sample app. Sponsored wallet activation and live exhaustion of a sponsor allowance during a wallet session remain unverified.
 
 ## Live agent payment
 

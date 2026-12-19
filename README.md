@@ -1,18 +1,24 @@
 <div align="center">
   <img src="web/public/lighthouse-mark.svg" width="72" height="72" alt="" />
   <h1>Lighthouse</h1>
-  <p><strong>Give an app permission to make a payment without giving it control of your wallet.</strong></p>
-  <p>Build Gasless on Pharos · Track 2 · Developer tools for checking and tracking network fees</p>
+  <p><strong>Secure your assets. Empower your agents.</strong></p>
+  <p>A passkey wallet for sponsored payments and limited agent access on Pharos Atlantic.</p>
   <p><a href="#see-a-real-transfer">See a real transfer</a> · <a href="#try-it-yourself">Try it yourself</a> · <a href="#check-the-results">Check the results</a></p>
 </div>
 
-Lighthouse helps you set spending limits and see who pays the network fee. It runs on **Pharos Atlantic**, a test network. All amounts shown here use test tokens.
+Lighthouse lets you send test tokens with your fingerprint, face or device PIN. You can also give a program permission to pay one recipient, set a spending limit and cancel access later.
+
+[Build Gasless on Pharos · Track 3 · Minimal Gasless App or Agent](SUBMISSION.md)
 
 Imagine you want a program to send **0.10 mUSDC** to one address. You approve the recipient, spending limit and expiry with your device’s passkey. Lighthouse calls this permission a **GasKey**. The program, called an **agent**, can make the payment without asking you to sign again. You can revoke access at any time.
 
 The wallet checks who can receive a payment and how much the agent can spend. A separate service, called a **sponsor**, decides whether to cover the network fee. Developers can use the [Lighthouse toolkit](packages/sdk/README.md) to check both decisions before sending and verify who actually paid afterward.
 
 ## See a real transfer
+
+The demo wallet started with a [one-time activation](https://atlantic.pharosscan.xyz/tx/0xfac0f534d3d732cf6e47781b8758807a441d9269ad9b940b71f26ba4dfd09bf8) paid for by the test deployer. After activation, the owner [sent 0.30 mUSDC](https://atlantic.pharosscan.xyz/tx/0xe3423b01e42d5120db7338a6a94ba00a2680f65c78dea45ba7e0edeeeef4699a) with a passkey. FaucetSponsor paid the full network fee. The owner needed only the test tokens they wanted to send.
+
+### Let an agent make the next payment
 
 We tested this with [a passkey wallet on Atlantic](https://atlantic.pharosscan.xyz/address/0x48e53cAa70C94Ab4AeC6C091589F90F207dAC887). The owner allowed one recipient and set a total limit of 0.10 mUSDC. Here’s what happened.
 
@@ -28,6 +34,10 @@ We tested this with [a passkey wallet on Atlantic](https://atlantic.pharosscan.x
 In a separate test, the owner [created a GasKey](https://atlantic.pharosscan.xyz/tx/0xb789c47f026baeeeec6052c0b90cc45ed75886684271d2e0cef1e4fd8a48e263) and [revoked it](https://atlantic.pharosscan.xyz/tx/0x070819233bf511a10c29e8767614638e70c02fa36cb263f8f8a072c90024b715). The agent’s attempted payment never confirmed. No tokens moved.
 
 We simulated the same payment using the network’s records immediately before and after revocation. The wallet allowed it before revocation and refused it afterward. [See the test record](Docs/PROGRESS.md#brave-gaskey-live-test--2026-12-18).
+
+### When fee coverage runs out
+
+Before a sponsored payment, Lighthouse checks the available allowance. If coverage is unavailable, the wallet stops and lets you refresh the status. It will never retry automatically using your funds. A request that reaches the network can still incur a fee if the sponsor declines it there.
 
 ## Try it yourself
 
